@@ -88,5 +88,20 @@ npm install
 npm run dev
 # Aplikasi berjalan di http://localhost:3000
 ```
+📸 Screenshot Gallery
 
+«Visual Documentation — 2026»
+
+<div align="center">Screenshot 01| Screenshot 02| Screenshot 03
+gallery/1.jpg| gallery/2.jpg| gallery/3.jpg
+
+Screenshot 04| Screenshot 05| Screenshot 06
+gallery/4.jpg| gallery/5.jpg| gallery/6.jpg
+
+Screenshot 07| Screenshot 08| Screenshot 09
+gallery/7.jpg| gallery/8.jpg| gallery/9.jpg
+
+</div>---
+
+Visual Archive · 9 Screenshots
 
