@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "generatedFor": "GitHub Batch Folder Uploader Pro (Android Native)",
+  "offlineReady": true,
+  "families": [
+    {
+      "family": "Pixelify Sans",
+      "androidResFont": "@font/pixelify_sans",
+      "androidAssetDir": "fonts/pixelify-sans",
+      "fallback": "monospace",
+      "variants": [
+        { "weight": 400, "style": "normal", "assetPath": "fonts/pixelify-sans/pixelify-sans-400.ttf", "resName": "pixelify_sans_regular" },
+        { "weight": 500, "style": "normal", "assetPath": "fonts/pixelify-sans/pixelify-sans-500.ttf", "resName": "pixelify_sans_medium" },
+        { "weight": 600, "style": "normal", "assetPath": "fonts/pixelify-sans/pixelify-sans-600.ttf", "resName": "pixelify_sans_semibold" },
+        { "weight": 700, "style": "normal", "assetPath": "fonts/pixelify-sans/pixelify-sans-700.ttf", "resName": "pixelify_sans_bold" }
+      ]
+    },
+    {
+      "family": "Space Grotesk",
+      "androidResFont": "@font/space_grotesk",
+      "androidAssetDir": "fonts/space-grotesk",
+      "fallback": "sans-serif",
+      "variants": [
+        { "weight": 400, "style": "normal", "assetPath": "fonts/space-grotesk/space-grotesk-400.ttf", "resName": "space_grotesk_regular" },
+        { "weight": 500, "style": "normal", "assetPath": "fonts/space-grotesk/space-grotesk-500.ttf", "resName": "space_grotesk_medium" },
+        { "weight": 600, "style": "normal", "assetPath": "fonts/space-grotesk/space-grotesk-600.ttf", "resName": "space_grotesk_semibold" },
+        { "weight": 700, "style": "normal", "assetPath": "fonts/space-grotesk/space-grotesk-700.ttf", "resName": "space_grotesk_bold" }
+      ]
+    },
+    {
+      "family": "Space Mono",
+      "androidResFont": "@font/space_mono",
+      "androidAssetDir": "fonts/space-mono",
+      "fallback": "monospace",
+      "variants": [
+        { "weight": 400, "style": "normal", "assetPath": "fonts/space-mono/space-mono-400.ttf", "resName": "space_mono_regular" },
+        { "weight": 400, "style": "italic", "assetPath": "fonts/space-mono/space-mono-400-italic.ttf", "resName": "space_mono_italic" },
+        { "weight": 700, "style": "normal", "assetPath": "fonts/space-mono/space-mono-700.ttf", "resName": "space_mono_bold" },
+        { "weight": 700, "style": "italic", "assetPath": "fonts/space-mono/space-mono-700-italic.ttf", "resName": "space_mono_bold_italic" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+	"appId": "com.hasyim56.batchuploader",
+	"appName": "GitHub Batch Uploader",
+	"webDir": "dist",
+	"backgroundColor": "#000000",
+	"android": {
+		"allowMixedContent": false,
+		"captureInput": false,
+		"webContentsDebuggingEnabled": false
+	},
+	"plugins": {
+		"SplashScreen": {
+			"launchShowDuration": 350,
+			"launchFadeOutDuration": 220,
+			"launchAutoHide": true,
+			"backgroundColor": "#000000",
+			"androidSplashResourceName": "splash",
+			"showSpinner": false
+		},
+		"StatusBar": {
+			"overlaysWebView": false,
+			"style": "DARK",
+			"backgroundColor": "#000000"
+		}
+	}
+}

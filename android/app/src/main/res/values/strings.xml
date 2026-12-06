@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">GitHub Batch Uploader</string>
+    <string name="title_activity_main">GitHub Batch Uploader</string>
+    <string name="package_name">com.hasyim56.batchuploader</string>
+    <string name="custom_url_scheme">com.hasyim56.batchuploader</string>
+    <string name="splash_title">Github Batch Uploader</string>
+    <string name="splash_subtitle">build by @hasyim56_modder</string>
+</resources>

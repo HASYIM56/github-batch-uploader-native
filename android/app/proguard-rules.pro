@@ -1,0 +1,45 @@
+# Retracing metadata for R8 mapping.txt (keep mapping private, never in APK)
+-renamesourcefileattribute SourceFile
+-keepattributes SourceFile,LineNumberTable,*Annotation*,Signature,InnerClasses,EnclosingMethod
+
+# Keep AndroidManifest entry points and WorkManager reflection constructor
+-keep class com.hasyim56.batchuploader.MainActivity
+-keep class com.hasyim56.batchuploader.service.BatchUploadForegroundService
+-keepclassmembers class * extends androidx.work.ListenableWorker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+}
+
+# Keep Capacitor bridge, @CapacitorPlugin classes, and JS/Activity callbacks
+-keep class com.getcapacitor.** { *; }
+-keep @com.getcapacitor.annotation.CapacitorPlugin class * { *; }
+-keepclassmembers class * {
+    @com.getcapacitor.PluginMethod <methods>;
+    @com.getcapacitor.annotation.ActivityCallback <methods>;
+    @com.getcapacitor.annotation.PermissionCallback <methods>;
+    @android.webkit.JavascriptInterface <methods>;
+}
+
+# Keep Room Database, Entities, DAOs, and generated implementations
+-keep @androidx.room.Database class * { *; }
+-keep @androidx.room.Entity class * { *; }
+-keep @androidx.room.Dao class * { *; }
+-keep class * extends androidx.room.RoomDatabase {
+    <init>();
+    public <methods>;
+}
+-keep class * extends com.hasyim56.batchuploader.data.UploadDao
+-keep class com.hasyim56.batchuploader.data.AppDatabase_Impl { *; }
+-keep class com.hasyim56.batchuploader.data.UploadDao_Impl { *; }
+
+# Keep AndroidX Security Crypto / Tink keyset serialization and ignore optional compile-only Tink refs
+-keep class com.google.crypto.tink.** { *; }
+-dontwarn com.google.api.client.http.**
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn org.joda.time.**
+
+# Third-party library warnings safely ignored in release shrinking
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-dontwarn kotlinx.coroutines.DebugProbesKt
+-dontwarn androidx.room.paging.**
+-dontwarn org.codehaus.mojo.animal_sniffer.**

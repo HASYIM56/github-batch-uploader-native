@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "generatedFor": "GitHub Batch Folder Uploader Pro",
+  "offlineReady": true,
+  "families": [
+    {
+      "family": "Pixelify Sans",
+      "cssVariable": "--f-px",
+      "fallbackStack": "\"Courier New\", monospace",
+      "androidResFont": "@font/pixelify_sans",
+      "androidAssetDir": "fonts/pixelify-sans",
+      "variants": [
+        { "weight": 400, "style": "normal", "ttf": "pixelify-sans/pixelify-sans-400.ttf", "res": "pixelify_sans_regular" },
+        { "weight": 500, "style": "normal", "ttf": "pixelify-sans/pixelify-sans-500.ttf", "res": "pixelify_sans_medium" },
+        { "weight": 600, "style": "normal", "ttf": "pixelify-sans/pixelify-sans-600.ttf", "res": "pixelify_sans_semibold" },
+        { "weight": 700, "style": "normal", "ttf": "pixelify-sans/pixelify-sans-700.ttf", "res": "pixelify_sans_bold" }
+      ],
+      "woff2Subsets": [
+        { "subset": "latin", "file": "pixelify-sans/pixelify-sans-latin.woff2" },
+        { "subset": "latin-ext", "file": "pixelify-sans/pixelify-sans-latin-ext.woff2" },
+        { "subset": "cyrillic", "file": "pixelify-sans/pixelify-sans-cyrillic.woff2" }
+      ]
+    },
+    {
+      "family": "Space Grotesk",
+      "cssVariable": "--f-b",
+      "fallbackStack": "system-ui, sans-serif",
+      "androidResFont": "@font/space_grotesk",
+      "androidAssetDir": "fonts/space-grotesk",
+      "variants": [
+        { "weight": 400, "style": "normal", "ttf": "space-grotesk/space-grotesk-400.ttf", "res": "space_grotesk_regular" },
+        { "weight": 500, "style": "normal", "ttf": "space-grotesk/space-grotesk-500.ttf", "res": "space_grotesk_medium" },
+        { "weight": 600, "style": "normal", "ttf": "space-grotesk/space-grotesk-600.ttf", "res": "space_grotesk_semibold" },
+        { "weight": 700, "style": "normal", "ttf": "space-grotesk/space-grotesk-700.ttf", "res": "space_grotesk_bold" }
+      ],
+      "woff2Subsets": [
+        { "subset": "latin", "file": "space-grotesk/space-grotesk-latin.woff2" },
+        { "subset": "latin-ext", "file": "space-grotesk/space-grotesk-latin-ext.woff2" },
+        { "subset": "vietnamese", "file": "space-grotesk/space-grotesk-vietnamese.woff2" }
+      ]
+    },
+    {
+      "family": "Space Mono",
+      "cssVariable": "--f-m",
+      "fallbackStack": "ui-monospace, monospace",
+      "androidResFont": "@font/space_mono",
+      "androidAssetDir": "fonts/space-mono",
+      "variants": [
+        { "weight": 400, "style": "normal", "ttf": "space-mono/space-mono-400.ttf", "res": "space_mono_regular" },
+        { "weight": 400, "style": "italic", "ttf": "space-mono/space-mono-400-italic.ttf", "res": "space_mono_italic" },
+        { "weight": 700, "style": "normal", "ttf": "space-mono/space-mono-700.ttf", "res": "space_mono_bold" },
+        { "weight": 700, "style": "italic", "ttf": "space-mono/space-mono-700-italic.ttf", "res": "space_mono_bold_italic" }
+      ],
+      "woff2Subsets": [
+        { "subset": "latin-400", "file": "space-mono/space-mono-latin-400.woff2" },
+        { "subset": "latin-ext-400", "file": "space-mono/space-mono-latin-ext-400.woff2" },
+        { "subset": "vietnamese-400", "file": "space-mono/space-mono-vietnamese-400.woff2" },
+        { "subset": "latin-700", "file": "space-mono/space-mono-latin-700.woff2" },
+        { "subset": "latin-ext-700", "file": "space-mono/space-mono-latin-ext-700.woff2" },
+        { "subset": "vietnamese-700", "file": "space-mono/space-mono-vietnamese-700.woff2" },
+        { "subset": "latin-400-italic", "file": "space-mono/space-mono-latin-400-italic.woff2" },
+        { "subset": "latin-ext-400-italic", "file": "space-mono/space-mono-latin-ext-400-italic.woff2" },
+        { "subset": "vietnamese-400-italic", "file": "space-mono/space-mono-vietnamese-400-italic.woff2" },
+        { "subset": "latin-700-italic", "file": "space-mono/space-mono-latin-700-italic.woff2" },
+        { "subset": "latin-ext-700-italic", "file": "space-mono/space-mono-latin-ext-700-italic.woff2" },
+        { "subset": "vietnamese-700-italic", "file": "space-mono/space-mono-vietnamese-700-italic.woff2" }
+      ]
+    }
+  ]
+}

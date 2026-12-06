@@ -1,0 +1,807 @@
+package com.hasyim56.batchuploader.plugin
+
+import android.app.Activity
+import android.content.ContentValues
+import android.content.Intent
+import android.content.IntentFilter
+import android.net.Uri
+import android.os.BatteryManager
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import android.util.Base64
+import androidx.activity.result.ActivityResult
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import com.getcapacitor.JSArray
+import com.getcapacitor.JSObject
+import com.getcapacitor.Plugin
+import com.getcapacitor.PluginCall
+import com.getcapacitor.PluginMethod
+import com.getcapacitor.annotation.ActivityCallback
+import com.getcapacitor.annotation.CapacitorPlugin
+import com.hasyim56.batchuploader.MainActivity
+import com.hasyim56.batchuploader.data.AppDatabase
+import com.hasyim56.batchuploader.data.UploadFileEntity
+import com.hasyim56.batchuploader.data.UploadTaskEntity
+import com.hasyim56.batchuploader.saf.InsufficientStorageException
+import com.hasyim56.batchuploader.saf.SafFileScanner
+import com.hasyim56.batchuploader.saf.SafStagingManager
+import com.hasyim56.batchuploader.security.SecureTokenStore
+import com.hasyim56.batchuploader.service.BatchUploadEventBus
+import com.hasyim56.batchuploader.service.BatchUploadExecutor
+import com.hasyim56.batchuploader.service.BatchUploadForegroundService
+import com.hasyim56.batchuploader.service.TaskExecutionRegistry
+import com.hasyim56.batchuploader.service.UploadBusEvent
+import com.hasyim56.batchuploader.worker.BatchUploadWorker
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+
+@CapacitorPlugin(name = "BatchUploaderNative")
+class BatchUploaderPlugin : Plugin() {
+
+    private val pluginScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    override fun load() {
+        super.load()
+        pluginScope.launch {
+            // Recover ONLY genuinely orphaned running tasks (without clobbering active ForegroundService or WorkManager tasks)
+            withContext(Dispatchers.IO) {
+                val dao = AppDatabase.getInstance(context).uploadDao()
+                val runningTasks = dao.getRunningTasks()
+                for (t in runningTasks) {
+                    val isLocked = TaskExecutionRegistry.isLocked(t.id)
+                    val serviceActive = BatchUploadForegroundService.isTaskActive(t.id)
+                    val workerRunning = try {
+                        WorkManager.getInstance(context)
+                            .getWorkInfosForUniqueWork("batch_upload_${t.id}")
+                            .get()
+                            .any { it.state == WorkInfo.State.RUNNING }
+                    } catch (_: Exception) {
+                        false
+                    }
+                    if (!isLocked && !serviceActive && !workerRunning) {
+                        val now = System.currentTimeMillis()
+                        dao.updateTaskStatusAndCode(
+                            taskId = t.id,
+                            status = "paused",
+                            phase = "Terhenti saat aplikasi ditutup — siap dilanjutkan",
+                            errorCode = BatchUploadExecutor.ERROR_CODE_INTERRUPTED,
+                            updatedAt = now,
+                            wasRecovered = true
+                        )
+                        dao.resetInFlightFilesOnPause(t.id, "paused", "QUEUED", "Siap dilanjutkan")
+                        val updatedTask = dao.getTaskById(t.id)
+                        val taskFiles = dao.getFilesForTask(t.id)
+                        if (updatedTask != null && taskFiles.isNotEmpty()) {
+                            SafStagingManager.saveTaskManifest(context, updatedTask, taskFiles)
+                        }
+                    }
+                }
+                val recoverableIds = dao.getRecoverableTaskIds().toSet()
+                SafStagingManager.cleanupExpiredStaging(context, activeTaskIds = recoverableIds)
+            }
+
+            BatchUploadEventBus.events.collect { event ->
+                when (event) {
+                    is UploadBusEvent.TaskProgress -> {
+                        val js = JSObject().apply {
+                            put("taskId", event.taskId)
+                            put("status", event.status)
+                            put("progressPercent", event.progressPercent)
+                            put("completedFiles", event.completedFiles)
+                            put("failedFiles", event.failedFiles)
+                            put("currentPhase", event.currentPhase)
+                            put("uploadedBytes", event.uploadedBytes)
+                            put("totalBytes", event.totalBytes)
+                            put("speedBytesPerSec", event.speedBytesPerSec)
+                            put("remoteVerified", event.remoteVerified)
+                            event.etaSeconds?.let { put("etaSeconds", it) }
+                            event.stage?.let { put("stage", it) }
+                            event.errorCode?.let { put("errorCode", it) }
+                            event.commitSha?.let { put("commitSha", it) }
+                            event.commitUrl?.let { put("commitUrl", it) }
+                            event.errorMessage?.let { put("errorMessage", it) }
+                        }
+                        notifyListeners("taskProgress", js)
+                    }
+                    is UploadBusEvent.FileStatus -> {
+                        val js = JSObject().apply {
+                            put("taskId", event.taskId)
+                            put("fileId", event.fileId)
+                            put("status", event.status)
+                            put("message", event.message)
+                            put("bytesUploaded", event.bytesUploaded)
+                            event.blobSha?.let { put("blobSha", it) }
+                            event.stage?.let { put("stage", it) }
+                            event.checksumSha256?.let { put("checksumSha256", it) }
+                            event.errorCode?.let { put("errorCode", it) }
+                        }
+                        notifyListeners("fileStatus", js)
+                    }
+                    is UploadBusEvent.Log -> {
+                        val js = JSObject().apply {
+                            put("message", event.message)
+                            put("type", event.type)
+                        }
+                        notifyListeners("logEvent", js)
+                    }
+                }
+            }
+        }
+    }
+
+    override fun handleOnDestroy() {
+        pluginScope.cancel()
+        super.handleOnDestroy()
+    }
+
+    @PluginMethod
+    fun savePatSecure(call: PluginCall) {
+        val token = call.getString("token")?.trim().orEmpty()
+        if (token.isEmpty()) {
+            call.reject("Token tidak boleh kosong.")
+            return
+        }
+        SecureTokenStore(context).saveToken(token)
+        call.resolve(JSObject().put("saved", true))
+    }
+
+    @PluginMethod
+    fun getPatStatus(call: PluginCall) {
+        val store = SecureTokenStore(context)
+        call.resolve(
+            JSObject()
+                .put("hasToken", store.hasToken())
+                .put("maskedPreview", store.getMaskedPreview())
+        )
+    }
+
+    @PluginMethod
+    fun getPatSecure(call: PluginCall) {
+        val store = SecureTokenStore(context)
+        val token = store.getToken().orEmpty()
+        call.resolve(
+            JSObject()
+                .put("hasToken", token.isNotEmpty())
+                .put("token", token)
+                .put("maskedPreview", store.getMaskedPreview())
+        )
+    }
+
+    @PluginMethod
+    fun clearPatSecure(call: PluginCall) {
+        SecureTokenStore(context).clearToken()
+        call.resolve(JSObject().put("cleared", true))
+    }
+
+    @PluginMethod
+    fun pickFolderSaf(call: PluginCall) {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        startActivityForResult(call, intent, "handleSafFolderResult")
+    }
+
+    @ActivityCallback
+    private fun handleSafFolderResult(call: PluginCall?, result: ActivityResult) {
+        if (call == null) return
+        val treeUri = result.data?.data
+        if (result.resultCode != Activity.RESULT_OK || treeUri == null) {
+            call.resolve(JSObject().put("cancelled", true).put("files", JSArray()))
+            return
+        }
+
+        val ignoreHidden = call.getBoolean("ignoreHidden", true) ?: true
+        val patterns = extractPatterns(call.getArray("customIgnorePatterns"))
+        val grantedFlags = result.data?.flags ?: Intent.FLAG_GRANT_READ_URI_PERMISSION
+
+        pluginScope.launch(Dispatchers.IO) {
+            try {
+                val scanned = SafFileScanner.scanTreeUri(context, treeUri, ignoreHidden, patterns, grantedFlags)
+                val arr = JSArray()
+                for (f in scanned) {
+                    arr.put(
+                        JSObject()
+                            .put("id", f.id)
+                            .put("uri", f.uriString)
+                            .put("name", f.name)
+                            .put("rawPath", f.rawPath)
+                            .put("hasRootFolder", f.hasRootFolder)
+                            .put("size", f.size)
+                            .put("mimeType", f.mimeType)
+                            .put("hasPersistablePermission", f.hasPersistablePermission)
+                            .put("sourceTreeUri", f.sourceTreeUri)
+                    )
+                }
+                call.resolve(
+                    JSObject()
+                        .put("cancelled", false)
+                        .put("sourceTreeUri", treeUri.toString())
+                        .put("files", arr)
+                )
+            } catch (e: Exception) {
+                call.reject(e.message ?: "Gagal memindai folder Android SAF")
+            }
+        }
+    }
+
+    @PluginMethod
+    fun pickFilesSaf(call: PluginCall) {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        startActivityForResult(call, intent, "handleSafFilesResult")
+    }
+
+    @ActivityCallback
+    private fun handleSafFilesResult(call: PluginCall?, result: ActivityResult) {
+        if (call == null) return
+        val data = result.data
+        if (result.resultCode != Activity.RESULT_OK || data == null) {
+            call.resolve(JSObject().put("cancelled", true).put("files", JSArray()))
+            return
+        }
+
+        val uris = mutableListOf<Uri>()
+        data.clipData?.let { clip ->
+            for (i in 0 until clip.itemCount) {
+                clip.getItemAt(i).uri?.let { uris.add(it) }
+            }
+        } ?: data.data?.let { uris.add(it) }
+
+        val ignoreHidden = call.getBoolean("ignoreHidden", true) ?: true
+        val patterns = extractPatterns(call.getArray("customIgnorePatterns"))
+        val grantedFlags = data.flags
+
+        pluginScope.launch(Dispatchers.IO) {
+            try {
+                val scanned = SafFileScanner.scanSingleUris(context, uris, ignoreHidden, patterns, grantedFlags)
+                val arr = JSArray()
+                for (f in scanned) {
+                    arr.put(
+                        JSObject()
+                            .put("id", f.id)
+                            .put("uri", f.uriString)
+                            .put("name", f.name)
+                            .put("rawPath", f.rawPath)
+                            .put("hasRootFolder", f.hasRootFolder)
+                            .put("size", f.size)
+                            .put("mimeType", f.mimeType)
+                            .put("hasPersistablePermission", f.hasPersistablePermission)
+                            .put("sourceTreeUri", f.sourceTreeUri)
+                    )
+                }
+                call.resolve(JSObject().put("cancelled", false).put("files", arr))
+            } catch (e: Exception) {
+                call.reject(e.message ?: "Gagal membaca file Android SAF")
+            }
+        }
+    }
+
+    @PluginMethod
+    fun readPreviewText(call: PluginCall) {
+        val uriString = call.getString("uri") ?: return call.reject("Missing URI")
+        val maxBytes = call.getInt("maxBytes", 512 * 1024) ?: (512 * 1024)
+
+        pluginScope.launch(Dispatchers.IO) {
+            try {
+                val uri = Uri.parse(uriString)
+                val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
+                val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                    val out = ByteArrayOutputStream()
+                    val buf = ByteArray(16 * 1024)
+                    var read: Int
+                    var total = 0
+                    while (input.read(buf).also { read = it } != -1) {
+                        total += read
+                        if (total > maxBytes) {
+                            return@launch call.resolve(
+                                JSObject().put("mimeType", mime).put("tooLarge", true)
+                            )
+                        }
+                        out.write(buf, 0, read)
+                    }
+                    out.toByteArray()
+                } ?: ByteArray(0)
+
+                if (mime.startsWith("image/")) {
+                    val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                    call.resolve(JSObject().put("mimeType", mime).put("base64Image", b64))
+                } else {
+                    val text = bytes.toString(Charsets.UTF_8)
+                    val sample = text.take(500)
+                    val isBinary = sample.any { ch -> ch.code < 0x20 && ch != '\n' && ch != '\r' && ch != '\t' }
+                    if (isBinary) {
+                        call.resolve(JSObject().put("mimeType", mime).put("isBinary", true))
+                    } else {
+                        call.resolve(JSObject().put("mimeType", mime).put("text", text))
+                    }
+                }
+            } catch (e: Exception) {
+                call.reject(e.message ?: "Gagal membaca file URI")
+            }
+        }
+    }
+
+    @PluginMethod
+    fun enqueueBatchUpload(call: PluginCall) {
+        val taskId = call.getString("taskId") ?: return call.reject("Missing taskId")
+        val owner = call.getString("owner").orEmpty()
+        val repo = call.getString("repo").orEmpty()
+        val branch = call.getString("branch", "main") ?: "main"
+        val commitMessage = call.getString("commitMessage", "Batch Upload") ?: "Batch Upload"
+        val basePath = call.getString("basePath").orEmpty()
+        val keepRootFolder = call.getBoolean("keepRootFolder", true) ?: true
+        val forcePush = call.getBoolean("forcePush", false) ?: false
+        val isDryRun = call.getBoolean("isDryRun", false) ?: false
+
+        val policyObj = call.getObject("policy") ?: JSObject()
+        val wifiOnly = policyObj.optBoolean("wifiOnly", false)
+        val batterySaver = policyObj.optBoolean("batterySaver", true)
+        val autoRetryOnReconnect = policyObj.optBoolean("autoRetryOnReconnect", true)
+        val maxRetries = policyObj.optInt("maxRetries", 3)
+        val concurrency = policyObj.optInt("concurrency", 4)
+        val useForegroundService = policyObj.optBoolean("useForegroundService", true)
+        val rawTransportMode = policyObj.optString("transportMode", "streaming_rest").trim()
+        val transportMode = if (rawTransportMode == "legacy_base64") "legacy_base64" else "streaming_rest"
+
+        val sourceTreeUri = call.getString("sourceTreeUri")?.takeIf { it.isNotBlank() }
+        val filesArr = call.getArray("files") ?: JSArray()
+        val fileEntities = mutableListOf<UploadFileEntity>()
+        var totalBytes = 0L
+
+        for (i in 0 until filesArr.length()) {
+            val obj = filesArr.getJSONObject(i)
+            val size = obj.optLong("size", 0L)
+            val rawFileId = obj.getString("id")
+            val uriStr = obj.optString("uri", "")
+            val hasPerm = if (obj.has("hasPersistablePermission")) {
+                obj.optBoolean("hasPersistablePermission", false) ||
+                    SafFileScanner.hasPersistedUriPermission(context, uriStr, sourceTreeUri)
+            } else {
+                SafFileScanner.hasPersistedUriPermission(context, uriStr, sourceTreeUri)
+            }
+            totalBytes += size
+            fileEntities.add(
+                UploadFileEntity(
+                    id = "$taskId::$rawFileId",
+                    taskId = taskId,
+                    uriString = uriStr,
+                    finalPath = obj.getString("finalPath"),
+                    size = size,
+                    mimeType = obj.optString("mimeType", "application/octet-stream"),
+                    status = "ready",
+                    message = "Siap diunggah",
+                    blobSha = obj.optString("blobSha").takeIf { it.isNotBlank() },
+                    retryCount = 0,
+                    sourceFileId = rawFileId,
+                    hasPersistablePermission = hasPerm
+                )
+            )
+        }
+
+        val now = System.currentTimeMillis()
+        val taskEntity = UploadTaskEntity(
+            id = taskId,
+            owner = owner,
+            repo = repo,
+            branch = branch,
+            commitMessage = commitMessage,
+            basePath = basePath,
+            keepRootFolder = keepRootFolder,
+            forcePush = forcePush,
+            isDryRun = isDryRun,
+            status = "pending",
+            totalFiles = fileEntities.size,
+            completedFiles = 0,
+            failedFiles = 0,
+            totalBytes = totalBytes,
+            uploadedBytes = 0L,
+            progressPercent = 0,
+            currentPhase = "Menyiapkan eksekusi latar belakang...",
+            createdAt = now,
+            updatedAt = now,
+            commitSha = null,
+            commitUrl = null,
+            errorMessage = null,
+            retryCount = 0,
+            wasRecoveredFromInterruption = false,
+            requestedConcurrency = concurrency,
+            wifiOnly = wifiOnly,
+            batterySaver = batterySaver,
+            autoRetryOnReconnect = autoRetryOnReconnect,
+            maxRetries = maxRetries,
+            useForegroundService = useForegroundService,
+            transportMode = transportMode,
+            sourceTreeUri = sourceTreeUri
+        )
+
+        pluginScope.launch(Dispatchers.IO) {
+            try {
+                if (sourceTreeUri != null) {
+                    try {
+                        SafFileScanner.takePersistableReadPermission(context, Uri.parse(sourceTreeUri))
+                    } catch (_: Exception) {
+                        // Best-effort permission check
+                    }
+                }
+
+                val dao = AppDatabase.getInstance(context).uploadDao()
+                dao.insertTaskWithFiles(taskEntity, fileEntities)
+                SafStagingManager.saveTaskManifest(context, taskEntity, fileEntities)
+
+                // Eagerly copy files with temporary (non-persistable) SAF grants into internal staging while activity grant is alive
+                if (!isDryRun && transportMode != "legacy_base64") {
+                    val updatedList = fileEntities.toMutableList()
+                    var anyStaged = false
+                    for (idx in updatedList.indices) {
+                        val f = updatedList[idx]
+                        if (!f.hasPersistablePermission &&
+                            !SafFileScanner.hasPersistedUriPermission(context, f.uriString, sourceTreeUri)
+                        ) {
+                            try {
+                                val res = SafStagingManager.stageUriToCache(
+                                    context = context,
+                                    taskId = taskId,
+                                    fileId = f.effectiveSourceFileId(),
+                                    uriString = f.uriString,
+                                    expectedSize = f.size,
+                                    sourceTreeUri = sourceTreeUri,
+                                    relativePath = f.finalPath
+                                )
+                                val patched = f.copy(
+                                    uriString = res.resolvedUriString ?: f.uriString,
+                                    stagingPath = res.stagedFile.absolutePath,
+                                    checksumSha256 = res.sha256Hex,
+                                    gitBlobSha = res.gitBlobSha1Hex,
+                                    message = "Cache staging siap"
+                                )
+                                updatedList[idx] = patched
+                                dao.updateFileEntity(patched)
+                                anyStaged = true
+                            } catch (_: InsufficientStorageException) {
+                                break
+                            } catch (_: Exception) {
+                                // Worker/Service will attempt recovery during execution
+                            }
+                        }
+                    }
+                    if (anyStaged) {
+                        SafStagingManager.saveTaskManifest(context, taskEntity, updatedList)
+                    }
+                }
+
+                if (useForegroundService) {
+                    BatchUploadForegroundService.start(context, taskId, triggeredByUserResume = true)
+                    call.resolve(JSObject().put("scheduled", true).put("mode", "foreground_service"))
+                } else {
+                    BatchUploadWorker.schedule(
+                        context = context,
+                        taskId = taskId,
+                        wifiOnly = wifiOnly,
+                        batterySaver = batterySaver,
+                        replaceExisting = true,
+                        triggeredByUserResume = true
+                    )
+                    call.resolve(JSObject().put("scheduled", true).put("mode", "workmanager"))
+                }
+            } catch (e: Exception) {
+                call.reject(e.message ?: "Gagal menjadwalkan batch upload")
+            }
+        }
+    }
+
+    @PluginMethod
+    fun pauseTask(call: PluginCall) {
+        val taskId = call.getString("taskId") ?: return call.reject("Missing taskId")
+        BatchUploadEventBus.requestPause(taskId)
+        BatchUploadWorker.cancel(context, taskId)
+        pluginScope.launch(Dispatchers.IO) {
+            if (!TaskExecutionRegistry.isLocked(taskId)) {
+                val dao = AppDatabase.getInstance(context).uploadDao()
+                val task = dao.getTaskById(taskId)
+                if (task != null && (task.status == "pending" || task.status == "running")) {
+                    val now = System.currentTimeMillis()
+                    dao.updateTaskStatusAndCode(
+                        taskId = taskId,
+                        status = "paused",
+                        phase = "Dijeda oleh pengguna",
+                        errorCode = BatchUploadExecutor.ERROR_CODE_USER_PAUSED,
+                        updatedAt = now
+                    )
+                    val files = dao.getFilesForTask(taskId)
+                    if (files.isNotEmpty()) {
+                        SafStagingManager.saveTaskManifest(
+                            context,
+                            task.copy(
+                                status = "paused",
+                                currentPhase = "Dijeda oleh pengguna",
+                                errorCode = BatchUploadExecutor.ERROR_CODE_USER_PAUSED,
+                                updatedAt = now
+                            ),
+                            files
+                        )
+                    }
+                    BatchUploadEventBus.emit(
+                        UploadBusEvent.TaskProgress(
+                            taskId = taskId,
+                            status = "paused",
+                            progressPercent = task.progressPercent,
+                            completedFiles = task.completedFiles,
+                            failedFiles = task.failedFiles,
+                            currentPhase = "Dijeda oleh pengguna",
+                            uploadedBytes = task.uploadedBytes,
+                            totalBytes = task.totalBytes,
+                            stage = "QUEUED",
+                            errorCode = BatchUploadExecutor.ERROR_CODE_USER_PAUSED
+                        )
+                    )
+                }
+            }
+            call.resolve(JSObject().put("ok", true))
+        }
+    }
+
+    @PluginMethod
+    fun resumeTask(call: PluginCall) {
+        val taskId = call.getString("taskId") ?: return call.reject("Missing taskId")
+        pluginScope.launch(Dispatchers.IO) {
+            try {
+                val dao = AppDatabase.getInstance(context).uploadDao()
+                var task = dao.getTaskById(taskId)
+                var queuedFiles = if (task != null) dao.getFilesForTask(taskId) else emptyList()
+
+                if (task == null || queuedFiles.isEmpty()) {
+                    val manifest = SafStagingManager.loadTaskManifest(context, taskId)
+                    if (manifest != null && manifest.files.isNotEmpty()) {
+                        val restoredTask = task ?: manifest.task
+                        dao.insertTaskWithFiles(restoredTask, manifest.files)
+                        task = dao.getTaskById(taskId) ?: restoredTask
+                        queuedFiles = dao.getFilesForTask(taskId).ifEmpty { manifest.files }
+                    }
+                }
+
+                if (task == null) {
+                    call.resolve(JSObject().put("ok", false).put("error", "Task $taskId tidak ditemukan di Room DB maupun manifest staging."))
+                    return@launch
+                }
+                if (task.status == "cancelled" || (task.status == "completed" && task.remoteVerified)) {
+                    call.resolve(JSObject().put("ok", false))
+                    return@launch
+                }
+                if (queuedFiles.isEmpty()) {
+                    val diag = SafStagingManager.formatDiagnostics(
+                        taskId = taskId,
+                        fileId = "<queue>",
+                        uriString = task.sourceTreeUri,
+                        stagingPath = SafStagingManager.getStagingTaskDir(context, taskId).absolutePath,
+                        permissionGranted = SafFileScanner.hasPersistedUriPermission(context, task.sourceTreeUri),
+                        fileSize = task.totalBytes,
+                        stage = "RESUME"
+                    )
+                    call.resolve(JSObject().put("ok", false).put("error", "Tidak ada file dalam antrean task $taskId. $diag"))
+                    return@launch
+                }
+
+                BatchUploadEventBus.clearPauseIfPresent(taskId)
+                if (task.status == "paused" || task.status == "failed") {
+                    val now = System.currentTimeMillis()
+                    dao.updateTaskStatusAndCode(
+                        taskId = taskId,
+                        status = "pending",
+                        phase = "Melanjutkan antrean upload...",
+                        errorCode = null,
+                        updatedAt = now
+                    )
+                    SafStagingManager.saveTaskManifest(
+                        context,
+                        task.copy(
+                            status = "pending",
+                            currentPhase = "Melanjutkan antrean upload...",
+                            errorCode = null,
+                            updatedAt = now
+                        ),
+                        queuedFiles
+                    )
+                }
+                if (task.useForegroundService) {
+                    BatchUploadForegroundService.start(context, taskId, triggeredByUserResume = true)
+                } else {
+                    BatchUploadWorker.schedule(
+                        context = context,
+                        taskId = taskId,
+                        wifiOnly = task.wifiOnly,
+                        batterySaver = task.batterySaver,
+                        replaceExisting = true,
+                        triggeredByUserResume = true
+                    )
+                }
+                call.resolve(JSObject().put("ok", true))
+            } catch (e: Exception) {
+                call.reject(e.message ?: "Gagal melanjutkan task")
+            }
+        }
+    }
+
+    @PluginMethod
+    fun retryTask(call: PluginCall) {
+        resumeTask(call)
+    }
+
+    @PluginMethod
+    fun cancelTask(call: PluginCall) {
+        val taskId = call.getString("taskId") ?: return call.reject("Missing taskId")
+        BatchUploadEventBus.requestCancel(taskId)
+        BatchUploadWorker.cancel(context, taskId)
+        pluginScope.launch(Dispatchers.IO) {
+            val dao = AppDatabase.getInstance(context).uploadDao()
+            val task = dao.getTaskById(taskId)
+            dao.updateTaskStatusAndCode(
+                taskId = taskId,
+                status = "cancelled",
+                phase = "Dibatalkan oleh pengguna",
+                errorCode = null,
+                updatedAt = System.currentTimeMillis()
+            )
+            if (task != null) {
+                BatchUploadEventBus.emit(
+                    UploadBusEvent.TaskProgress(
+                        taskId = taskId,
+                        status = "cancelled",
+                        progressPercent = 0,
+                        completedFiles = task.completedFiles,
+                        failedFiles = task.failedFiles,
+                        currentPhase = "Dibatalkan oleh pengguna",
+                        uploadedBytes = task.uploadedBytes,
+                        totalBytes = task.totalBytes,
+                        stage = "CANCELLED"
+                    )
+                )
+            }
+            if (!TaskExecutionRegistry.isLocked(taskId)) {
+                SafStagingManager.cleanupTaskStaging(context, taskId)
+            }
+            call.resolve(JSObject().put("ok", true))
+        }
+    }
+
+    @PluginMethod
+    fun clearFinishedTasks(call: PluginCall) {
+        pluginScope.launch(Dispatchers.IO) {
+            val dao = AppDatabase.getInstance(context).uploadDao()
+            val finishedIds = dao.getFinishedTaskIds()
+            dao.deleteFinishedTasks()
+            for (id in finishedIds) {
+                if (!TaskExecutionRegistry.isLocked(id)) {
+                    SafStagingManager.cleanupTaskStaging(context, id)
+                }
+            }
+            call.resolve(JSObject().put("ok", true))
+        }
+    }
+
+    @PluginMethod
+    fun getTasks(call: PluginCall) {
+        pluginScope.launch(Dispatchers.IO) {
+            try {
+                val tasks = AppDatabase.getInstance(context).uploadDao().getAllTasks()
+                val arr = JSArray()
+                for (t in tasks) {
+                    arr.put(
+                        JSObject()
+                            .put("id", t.id)
+                            .put("owner", t.owner)
+                            .put("repo", t.repo)
+                            .put("branch", t.branch)
+                            .put("commitMessage", t.commitMessage)
+                            .put("basePath", t.basePath)
+                            .put("keepRootFolder", t.keepRootFolder)
+                            .put("forcePush", t.forcePush)
+                            .put("isDryRun", t.isDryRun)
+                            .put("status", t.status)
+                            .put("totalFiles", t.totalFiles)
+                            .put("completedFiles", t.completedFiles)
+                            .put("failedFiles", t.failedFiles)
+                            .put("totalBytes", t.totalBytes)
+                            .put("uploadedBytes", t.uploadedBytes)
+                            .put("progressPercent", t.progressPercent)
+                            .put("currentPhase", t.currentPhase)
+                            .put("createdAt", t.createdAt)
+                            .put("updatedAt", t.updatedAt)
+                            .put("commitSha", t.commitSha)
+                            .put("commitUrl", t.commitUrl)
+                            .put("errorMessage", t.errorMessage)
+                            .put("retryCount", t.retryCount)
+                            .put("wasRecoveredFromInterruption", t.wasRecoveredFromInterruption)
+                            .put("transportMode", t.transportMode)
+                            .put("remoteVerified", t.remoteVerified)
+                            .put("averageSpeedBps", t.averageSpeedBps)
+                            .put("errorCode", t.errorCode)
+                    )
+                }
+                call.resolve(JSObject().put("tasks", arr))
+            } catch (e: Exception) {
+                call.reject(e.message ?: "Gagal mengambil daftar task")
+            }
+        }
+    }
+
+    @PluginMethod
+    fun getBatterySnapshot(call: PluginCall) {
+        val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, 100) ?: 100
+        val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+        val status = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+        val pct = if (scale > 0) (level * 100) / scale else 100
+        val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+            status == BatteryManager.BATTERY_STATUS_FULL
+        call.resolve(
+            JSObject()
+                .put("levelPercent", pct)
+                .put("isCharging", charging)
+        )
+    }
+
+    @PluginMethod
+    fun saveLogToDownloads(call: PluginCall) {
+        val filename = call.getString("filename", "github-uploader-log.txt") ?: "github-uploader-log.txt"
+        val content = call.getString("content").orEmpty()
+
+        pluginScope.launch(Dispatchers.IO) {
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val values = ContentValues().apply {
+                        put(MediaStore.Downloads.DISPLAY_NAME, filename)
+                        put(MediaStore.Downloads.MIME_TYPE, "text/plain")
+                        put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                    }
+                    val resolver = context.contentResolver
+                    val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                    if (uri != null) {
+                        resolver.openOutputStream(uri)?.use { os ->
+                            os.write(content.toByteArray(Charsets.UTF_8))
+                        }
+                        call.resolve(JSObject().put("saved", true).put("uri", uri.toString()))
+                        return@launch
+                    }
+                }
+                call.resolve(JSObject().put("saved", false))
+            } catch (e: Exception) {
+                call.reject(e.message ?: "Gagal menyimpan log")
+            }
+        }
+    }
+
+    @PluginMethod
+    fun notifyAppReady(call: PluginCall) {
+        (activity as? MainActivity)?.dismissNativeSplash()
+        call.resolve(JSObject().put("dismissed", true))
+    }
+
+    @PluginMethod
+    fun setThemePreference(call: PluginCall) {
+        val rawTheme = call.getString("theme")?.trim()?.lowercase().orEmpty()
+        val theme = if (rawTheme == "light") "light" else "dark"
+        (activity as? MainActivity)?.updateThemePreference(theme)
+        call.resolve(JSObject().put("ok", true))
+    }
+
+    private fun extractPatterns(arr: JSArray?): List<String> {
+        if (arr == null) return emptyList()
+        val out = mutableListOf<String>()
+        for (i in 0 until arr.length()) {
+            val s = arr.optString(i, "").trim()
+            if (s.isNotEmpty()) out.add(s)
+        }
+        return out
+    }
+}
