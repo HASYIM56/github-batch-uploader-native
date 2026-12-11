@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Environment
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Base64
@@ -27,6 +28,15 @@ import com.hasyim56.batchuploader.biometric.BiometricSessionManager
 import com.hasyim56.batchuploader.data.AppDatabase
 import com.hasyim56.batchuploader.data.UploadFileEntity
 import com.hasyim56.batchuploader.data.UploadTaskEntity
+import com.hasyim56.batchuploader.gitreset.GitAuthCredentials
+import com.hasyim56.batchuploader.gitreset.GitHistoryResetConfig
+import com.hasyim56.batchuploader.gitreset.GitHistoryResetConfigStore
+import com.hasyim56.batchuploader.gitreset.GitHistoryResetErrorCode
+import com.hasyim56.batchuploader.gitreset.GitHistoryResetException
+import com.hasyim56.batchuploader.gitreset.GitHistoryResetService
+import com.hasyim56.batchuploader.gitreset.GitPreparedResetSession
+import com.hasyim56.batchuploader.gitreset.GitRepoInspectionReport
+import com.hasyim56.batchuploader.gitreset.GitResetStatusSnapshot
 import com.hasyim56.batchuploader.notification.AppNotificationManager
 import com.hasyim56.batchuploader.notification.NotificationPolicy
 import com.hasyim56.batchuploader.notification.NotificationReadiness
@@ -48,11 +58,15 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import java.io.File
 
 @CapacitorPlugin(name = "BatchUploaderNative")
 class BatchUploaderPlugin : Plugin() {
 
     private val pluginScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val gitHistoryResetService: GitHistoryResetService by lazy {
+        GitHistoryResetService(GitHistoryResetConfigStore(context))
+    }
 
     override fun load() {
         super.load()
@@ -139,6 +153,20 @@ class BatchUploaderPlugin : Plugin() {
                             put("type", event.type)
                         }
                         notifyListeners("logEvent", js)
+                    }
+                    is UploadBusEvent.GitResetProgress -> {
+                        val js = JSObject().apply {
+                            put("sessionId", event.sessionId)
+                            put("stage", event.stage)
+                            put("progressPercent", event.progressPercent)
+                            put("message", event.message)
+                            put("targetBranch", event.targetBranch)
+                            put("awaitingConfirmation", event.awaitingConfirmation)
+                            event.newCommitSha?.let { put("newCommitSha", it) }
+                            event.confirmationToken?.let { put("confirmationToken", it) }
+                            event.errorCode?.let { put("errorCode", it) }
+                        }
+                        notifyListeners("gitResetProgress", js)
                     }
                 }
             }
@@ -1010,6 +1038,366 @@ class BatchUploaderPlugin : Plugin() {
         }
         return out
     }
+
+    // =========================================================================
+    // Complete Git Commit History Reset / Orphan Branch Migration Endpoints
+    // =========================================================================
+
+    @PluginMethod
+    fun getGitHistoryResetConfig(call: PluginCall) {
+        val cfg = gitHistoryResetService.getConfig()
+        val status = gitHistoryResetService.getStatusSnapshot()
+        call.resolve(
+            JSObject()
+                .put("config", gitResetConfigToJsObject(cfg))
+                .put("status", gitResetStatusToJsObject(status))
+        )
+    }
+
+    @PluginMethod
+    fun setGitHistoryResetEnabled(call: PluginCall) {
+        if (!BiometricSessionManager.verifySessionToken(context, null)) {
+            call.reject("Aplikasi terkunci. Verifikasi sidik jari 2 tahap diperlukan sebelum mengubah pengaturan reset history.")
+            return
+        }
+        val enabled = call.getBoolean("enabled") ?: return call.reject("Parameter 'enabled' wajib diisi.")
+        val cfg = gitHistoryResetService.setEnabled(enabled)
+        val status = gitHistoryResetService.getStatusSnapshot()
+        call.resolve(
+            JSObject()
+                .put("config", gitResetConfigToJsObject(cfg))
+                .put("status", gitResetStatusToJsObject(status))
+        )
+    }
+
+    @PluginMethod
+    fun updateGitHistoryResetConfig(call: PluginCall) {
+        if (!BiometricSessionManager.verifySessionToken(context, null)) {
+            call.reject("Aplikasi terkunci. Verifikasi sidik jari 2 tahap diperlukan.")
+            return
+        }
+        val enabled = if (call.data.has("enabled")) call.getBoolean("enabled") else null
+        val targetBranch = if (call.data.has("targetBranch")) call.getString("targetBranch") else null
+        val commitMessage = if (call.data.has("commitMessage")) call.getString("commitMessage") else null
+        val localRepoPath = if (call.data.has("localRepoPath")) call.getString("localRepoPath") else null
+
+        val cfg = gitHistoryResetService.updateConfig(
+            enabled = enabled,
+            targetBranch = targetBranch,
+            commitMessage = commitMessage,
+            localRepoPath = localRepoPath
+        )
+        call.resolve(
+            JSObject()
+                .put("config", gitResetConfigToJsObject(cfg))
+                .put("status", gitResetStatusToJsObject(gitHistoryResetService.getStatusSnapshot()))
+        )
+    }
+
+    @PluginMethod
+    fun getGitHistoryResetStatus(call: PluginCall) {
+        val status = gitHistoryResetService.getStatusSnapshot()
+        call.resolve(gitResetStatusToJsObject(status))
+    }
+
+    @PluginMethod
+    fun pickGitRepoDirectorySaf(call: PluginCall) {
+        BiometricSessionManager.pushExternalSystemActivity()
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        }
+        startActivityForResult(call, intent, "handleGitRepoDirSafResult")
+    }
+
+    @ActivityCallback
+    private fun handleGitRepoDirSafResult(call: PluginCall?, result: ActivityResult) {
+        BiometricSessionManager.popExternalSystemActivity()
+        if (call == null) return
+        val treeUri = result.data?.data
+        if (result.resultCode != Activity.RESULT_OK || treeUri == null) {
+            call.resolve(JSObject().put("cancelled", true))
+            return
+        }
+        val resolvedPath = resolveSafTreeUriToLocalPath(treeUri)
+        val hasDotGit = resolvedPath != null && File(resolvedPath, ".git").isDirectory
+        if (!resolvedPath.isNullOrBlank()) {
+            gitHistoryResetService.updateConfig(localRepoPath = resolvedPath)
+        }
+        call.resolve(
+            JSObject()
+                .put("cancelled", false)
+                .put("treeUri", treeUri.toString())
+                .put("resolvedPath", resolvedPath ?: "")
+                .put("hasDotGit", hasDotGit)
+        )
+    }
+
+    @PluginMethod
+    fun inspectGitRepositoryForReset(call: PluginCall) {
+        if (!BiometricSessionManager.verifySessionToken(context, null)) {
+            call.reject("Aplikasi terkunci. Verifikasi sidik jari 2 tahap diperlukan.")
+            return
+        }
+        val mode = call.getString("mode", "local") ?: "local"
+        val localRepoPath = call.getString("localRepoPath").orEmpty().trim()
+        val owner = call.getString("owner").orEmpty().trim()
+        val repo = call.getString("repo").orEmpty().trim()
+        val explicitToken = call.getString("token")?.trim()?.takeIf { it.isNotEmpty() }
+
+        pluginScope.launch(Dispatchers.IO) {
+            try {
+                val cfg = gitHistoryResetService.getConfig()
+                if (!cfg.enabled) {
+                    throw GitHistoryResetException(
+                        GitHistoryResetErrorCode.SWITCH_DISABLED,
+                        "Switch Reset Total Git Commit History sedang NONAKTIF."
+                    )
+                }
+                val creds = resolveGitAuthCredentials(explicitToken, owner)
+                val targetDir = resolveResetRepositoryDir(mode, localRepoPath, owner, repo, creds)
+                val report = gitHistoryResetService.inspectRepository(
+                    repoDir = targetDir,
+                    authCredentials = creds,
+                    checkRemote = true
+                )
+                call.resolve(gitRepoInspectionToJsObject(report))
+            } catch (e: GitHistoryResetException) {
+                call.reject(e.message, e.errorCode.name)
+            } catch (e: Exception) {
+                call.reject(e.message ?: "Gagal memeriksa repository Git.", GitHistoryResetErrorCode.GIT_COMMAND_FAILED.name)
+            }
+        }
+    }
+
+    @PluginMethod
+    fun prepareGitHistoryReset(call: PluginCall) {
+        if (!BiometricSessionManager.verifySessionToken(context, null)) {
+            call.reject("Aplikasi terkunci. Selesaikan verifikasi sidik jari 2 tahap terlebih dahulu.")
+            return
+        }
+        val mode = call.getString("mode", "local") ?: "local"
+        val localRepoPath = call.getString("localRepoPath").orEmpty().trim()
+        val owner = call.getString("owner").orEmpty().trim()
+        val repo = call.getString("repo").orEmpty().trim()
+        val commitMessage = call.getString("commitMessage")?.trim()
+        val explicitToken = call.getString("token")?.trim()?.takeIf { it.isNotEmpty() }
+
+        pluginScope.launch(Dispatchers.IO) {
+            try {
+                val cfg = gitHistoryResetService.getConfig()
+                if (!cfg.enabled) {
+                    throw GitHistoryResetException(
+                        GitHistoryResetErrorCode.SWITCH_DISABLED,
+                        "Switch Reset Total Git Commit History sedang NONAKTIF. Aktifkan switch sebelum menyiapkan reset."
+                    )
+                }
+                val creds = resolveGitAuthCredentials(explicitToken, owner)
+                val targetDir = resolveResetRepositoryDir(mode, localRepoPath, owner, repo, creds)
+                val prepared = gitHistoryResetService.prepareOrphanHistoryReset(
+                    repoDir = targetDir,
+                    authCredentials = creds,
+                    commitMessageOverride = commitMessage
+                )
+                call.resolve(gitPreparedSessionToJsObject(prepared))
+            } catch (e: GitHistoryResetException) {
+                call.reject(e.message, e.errorCode.name)
+            } catch (e: Exception) {
+                call.reject(e.message ?: "Gagal menyiapkan orphan branch.", GitHistoryResetErrorCode.GIT_COMMAND_FAILED.name)
+            }
+        }
+    }
+
+    @PluginMethod
+    fun confirmGitHistoryResetPush(call: PluginCall) {
+        if (!BiometricSessionManager.verifySessionToken(context, null)) {
+            call.reject("Aplikasi terkunci. Verifikasi sidik jari 2 tahap diperlukan sebelum force push.")
+            return
+        }
+        val confirmationToken = call.getString("confirmationToken").orEmpty().trim()
+        val explicitToken = call.getString("token")?.trim()?.takeIf { it.isNotEmpty() }
+        val owner = call.getString("owner").orEmpty().trim()
+
+        pluginScope.launch(Dispatchers.IO) {
+            try {
+                val creds = resolveGitAuthCredentials(explicitToken, owner)
+                val result = gitHistoryResetService.confirmAndForcePushWithLease(
+                    confirmationToken = confirmationToken,
+                    authCredentials = creds
+                )
+                val logsArr = JSArray()
+                for (entry in result.logs) logsArr.put(entry)
+                call.resolve(
+                    JSObject()
+                        .put("success", result.success)
+                        .put("stage", result.stage.name)
+                        .put("sessionId", result.sessionId)
+                        .put("repositoryPath", result.repositoryPath)
+                        .put("targetBranch", result.targetBranch)
+                        .put("orphanBranchName", result.orphanBranchName)
+                        .put("previousMainSha", result.previousMainSha)
+                        .put("newCommitSha", result.newCommitSha)
+                        .put("remoteOriginUrl", result.remoteOriginUrl)
+                        .put("remoteVerified", result.remoteVerified)
+                        .put("filesPreservedCount", result.filesPreservedCount)
+                        .put("logs", logsArr)
+                        .put("message", result.message)
+                )
+            } catch (e: GitHistoryResetException) {
+                call.reject(e.message, e.errorCode.name)
+            } catch (e: Exception) {
+                call.reject(e.message ?: "Gagal menjalankan git push --force-with-lease.", GitHistoryResetErrorCode.GIT_COMMAND_FAILED.name)
+            }
+        }
+    }
+
+    @PluginMethod
+    fun cancelGitHistoryReset(call: PluginCall) {
+        pluginScope.launch(Dispatchers.IO) {
+            try {
+                val status = gitHistoryResetService.cancelPreparedReset()
+                call.resolve(gitResetStatusToJsObject(status))
+            } catch (e: GitHistoryResetException) {
+                call.reject(e.message, e.errorCode.name)
+            } catch (e: Exception) {
+                call.reject(e.message ?: "Gagal membatalkan sesi reset history.")
+            }
+        }
+    }
+
+    private fun resolveGitAuthCredentials(explicitToken: String?, ownerHint: String): GitAuthCredentials? {
+        val token = explicitToken?.takeIf { it.isNotBlank() }
+            ?: SecureTokenStore(context).getToken()?.takeIf { it.isNotBlank() }
+            ?: return null
+        val username = ownerHint.trim().ifEmpty { "x-access-token" }
+        return GitAuthCredentials(username = username, token = token)
+    }
+
+    private suspend fun resolveResetRepositoryDir(
+        mode: String,
+        localRepoPath: String,
+        owner: String,
+        repo: String,
+        creds: GitAuthCredentials?
+    ): File {
+        if (mode == "connected_remote") {
+            if (owner.isBlank() || repo.isBlank()) {
+                throw GitHistoryResetException(
+                    GitHistoryResetErrorCode.INVALID_REPOSITORY,
+                    "Owner dan Nama Repository GitHub wajib diisi untuk mode repository terhubung."
+                )
+            }
+            val safeOwner = owner.replace(Regex("[^A-Za-z0-9._-]"), "_")
+            val safeRepo = repo.replace(Regex("[^A-Za-z0-9._-]"), "_")
+            val mirrorDir = File(context.filesDir, "git_reset_workspaces/${safeOwner}__${safeRepo}")
+            val remoteUrl = "https://github.com/$owner/$repo.git"
+            return gitHistoryResetService.prepareRemoteWorkspaceMirror(
+                workspaceDir = mirrorDir,
+                remoteUrl = remoteUrl,
+                authCredentials = creds
+            )
+        }
+
+        val resolvedPath = localRepoPath.ifEmpty { gitHistoryResetService.getConfig().localRepoPath }
+        if (resolvedPath.isBlank()) {
+            throw GitHistoryResetException(
+                GitHistoryResetErrorCode.INVALID_REPOSITORY,
+                "Path repository Git lokal belum diisi. Pilih folder repository lokal (.git) atau gunakan mode Repository Terhubung."
+            )
+        }
+        return File(resolvedPath)
+    }
+
+    private fun resolveSafTreeUriToLocalPath(treeUri: Uri): String? {
+        return try {
+            val docId = DocumentsContract.getTreeDocumentId(treeUri) ?: return null
+            val parts = docId.split(":", limit = 2)
+            if (parts.size == 2 && parts[0].equals("primary", ignoreCase = true)) {
+                @Suppress("DEPRECATION")
+                val root = Environment.getExternalStorageDirectory().absolutePath
+                val rel = parts[1].trimStart('/')
+                if (rel.isEmpty()) root else "$root/$rel"
+            } else {
+                null
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun gitResetConfigToJsObject(cfg: GitHistoryResetConfig): JSObject {
+        return JSObject()
+            .put("enabled", cfg.enabled)
+            .put("targetBranch", cfg.targetBranch)
+            .put("orphanBranchName", cfg.orphanBranchName)
+            .put("commitMessage", cfg.commitMessage)
+            .put("localRepoPath", cfg.localRepoPath)
+            .put("lastUpdatedAt", cfg.lastUpdatedAt)
+            .put("lastResetCommitSha", cfg.lastResetCommitSha)
+            .put("lastResetAt", cfg.lastResetAt)
+            .put("lastResetSummary", cfg.lastResetSummary)
+    }
+
+    private fun gitResetStatusToJsObject(status: GitResetStatusSnapshot): JSObject {
+        return JSObject()
+            .put("enabled", status.enabled)
+            .put("isRunning", status.isRunning)
+            .put("stage", status.stage.name)
+            .put("progressPercent", status.progressPercent)
+            .put("currentMessage", status.currentMessage)
+            .put("lastErrorCode", status.lastErrorCode?.name)
+            .put("lastErrorMessage", status.lastErrorMessage)
+            .apply {
+                status.pendingConfirmation?.let { put("pendingConfirmation", gitPreparedSessionToJsObject(it)) }
+            }
+    }
+
+    private fun gitRepoInspectionToJsObject(report: GitRepoInspectionReport): JSObject {
+        val warningsArr = JSArray().apply { report.warnings.forEach { put(it) } }
+        val blockersArr = JSArray().apply { report.blockingReasons.forEach { put(it) } }
+        return JSObject()
+            .put("repositoryPath", report.repositoryPath)
+            .put("isValidGitRepo", report.isValidGitRepo)
+            .put("isBare", report.isBare)
+            .put("currentBranch", report.currentBranch)
+            .put("headCommitSha", report.headCommitSha)
+            .put("hasMainBranch", report.hasMainBranch)
+            .put("mainBranchSha", report.mainBranchSha)
+            .put("hasOrphanBranchCollision", report.hasOrphanBranchCollision)
+            .put("workingTreeFileCount", report.workingTreeFileCount)
+            .put("uncommittedChangesCount", report.uncommittedChangesCount)
+            .put("untrackedCount", report.untrackedCount)
+            .put("conflictingCount", report.conflictingCount)
+            .put("hasRemoteOrigin", report.hasRemoteOrigin)
+            .put("remoteOriginUrl", report.remoteOriginUrl)
+            .put("remoteAccessible", report.remoteAccessible)
+            .put("remoteMainSha", report.remoteMainSha)
+            .put("hasAuthenticationToken", report.hasAuthenticationToken)
+            .put("canProceed", report.canProceed)
+            .put("warnings", warningsArr)
+            .put("blockingReasons", blockersArr)
+    }
+
+    private fun gitPreparedSessionToJsObject(session: GitPreparedResetSession): JSObject {
+        return JSObject()
+            .put("sessionId", session.sessionId)
+            .put("confirmationToken", session.confirmationToken)
+            .put("repositoryPath", session.repositoryPath)
+            .put("orphanBranchName", session.orphanBranchName)
+            .put("targetBranch", session.targetBranch)
+            .put("remoteOriginUrl", session.remoteOriginUrl)
+            .put("oldLocalMainSha", session.oldLocalMainSha)
+            .put("oldHeadBranch", session.oldHeadBranch)
+            .put("oldHeadSha", session.oldHeadSha)
+            .put("expectedRemoteMainSha", session.expectedRemoteMainSha)
+            .put("newCommitSha", session.newCommitSha)
+            .put("stagedFilesCount", session.stagedFilesCount)
+            .put("workingTreeFilesBefore", session.workingTreeFilesBefore)
+            .put("workingTreeFilesAfter", session.workingTreeFilesAfter)
+            .put("mainBranchExisted", session.mainBranchExisted)
+            .put("uncommittedMergedCount", session.uncommittedMergedCount)
+            .put("createdAtMs", session.createdAtMs)
+    }
+
 
     companion object {
         @Volatile

@@ -146,6 +146,29 @@ jobs:
             exit 1
           fi
 
+      - name: Verify Git Orphan History Reset Module & Dependencies
+        run: |
+          set -euo pipefail
+          for f in \
+            android/app/src/main/java/com/hasyim56/batchuploader/gitreset/GitHistoryResetModels.kt \
+            android/app/src/main/java/com/hasyim56/batchuploader/gitreset/GitHistoryResetConfigStore.kt \
+            android/app/src/main/java/com/hasyim56/batchuploader/gitreset/GitCommandExecutor.kt \
+            android/app/src/main/java/com/hasyim56/batchuploader/gitreset/GitHistoryResetService.kt \
+            android/app/src/test/java/com/hasyim56/batchuploader/GitHistoryResetUnitTest.kt; do
+            if [ ! -f "$f" ]; then
+              echo "ERROR: Missing Git History Reset file: $f" >&2
+              exit 1
+            fi
+          done
+          if ! grep -q 'org\.eclipse\.jgit:org\.eclipse\.jgit' android/app/build.gradle; then
+            echo "ERROR: Missing JGit dependency in android/app/build.gradle" >&2
+            exit 1
+          fi
+          if ! grep -q 'com\.hasyim56\.batchuploader\.gitreset' android/app/proguard-rules.pro; then
+            echo "ERROR: Missing R8/ProGuard keep rules for gitreset module" >&2
+            exit 1
+          fi
+
       - name: Configure Optional Release Keystore
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}

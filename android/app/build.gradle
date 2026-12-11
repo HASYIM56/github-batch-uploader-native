@@ -68,6 +68,30 @@ android {
     buildFeatures {
         buildConfig true
     }
+
+    packaging {
+        resources {
+            excludes += [
+                'META-INF/DEPENDENCIES',
+                'META-INF/LICENSE',
+                'META-INF/LICENSE.txt',
+                'META-INF/license.txt',
+                'META-INF/LICENSE.md',
+                'META-INF/NOTICE',
+                'META-INF/NOTICE.txt',
+                'META-INF/notice.txt',
+                'META-INF/NOTICE.md',
+                'META-INF/ASL2.0',
+                'META-INF/INDEX.LIST',
+                'META-INF/ECLIPSE_.SF',
+                'META-INF/ECLIPSE_.RSA',
+                'META-INF/ECLIPSE_.DSA',
+                'plugin.properties',
+                'about.html',
+                'OSGI-OPT/**'
+            ]
+        }
+    }
 }
 
 dependencies {
@@ -99,6 +123,9 @@ dependencies {
 
     // AndroidX BiometricPrompt & BiometricManager (Official Android Biometric API)
     implementation "androidx.biometric:biometric:1.1.0"
+
+    // Eclipse JGit for native Git orphan branch history reset & --force-with-lease push
+    implementation "org.eclipse.jgit:org.eclipse.jgit:6.10.0.202406032230-r"
 
     // Go Local Database Engine (gomobile bind AAR output when compiled)
     def goBiometricAar = file('libs/biometricdb.aar')

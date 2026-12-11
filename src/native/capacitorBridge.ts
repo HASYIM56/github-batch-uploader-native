@@ -92,6 +92,116 @@ export interface NotificationOpenedEvent {
   commitUrl?: string;
 }
 
+export type GitResetStage =
+  | 'IDLE'
+  | 'VALIDATING'
+  | 'CHECKOUT_ORPHAN'
+  | 'STAGING_ALL'
+  | 'COMMITTING'
+  | 'VALIDATING_COMMIT'
+  | 'DELETING_OLD_BRANCH'
+  | 'RENAMING_BRANCH'
+  | 'AWAITING_CONFIRMATION'
+  | 'PUSHING_FORCE_WITH_LEASE'
+  | 'VERIFYING_REMOTE'
+  | 'COMPLETED'
+  | 'FAILED'
+  | 'CANCELLED';
+
+export interface GitHistoryResetConfig {
+  enabled: boolean;
+  targetBranch: string;
+  orphanBranchName: string;
+  commitMessage: string;
+  localRepoPath: string;
+  lastUpdatedAt: number;
+  lastResetCommitSha?: string | null;
+  lastResetAt?: number | null;
+  lastResetSummary?: string | null;
+}
+
+export interface GitRepoInspectionReport {
+  repositoryPath: string;
+  isValidGitRepo: boolean;
+  isBare: boolean;
+  currentBranch?: string | null;
+  headCommitSha?: string | null;
+  hasMainBranch: boolean;
+  mainBranchSha?: string | null;
+  hasOrphanBranchCollision: boolean;
+  workingTreeFileCount: number;
+  uncommittedChangesCount: number;
+  untrackedCount: number;
+  conflictingCount: number;
+  hasRemoteOrigin: boolean;
+  remoteOriginUrl?: string | null;
+  remoteAccessible?: boolean | null;
+  remoteMainSha?: string | null;
+  hasAuthenticationToken: boolean;
+  canProceed: boolean;
+  warnings: string[];
+  blockingReasons: string[];
+}
+
+export interface GitPreparedResetSession {
+  sessionId: string;
+  confirmationToken: string;
+  repositoryPath: string;
+  orphanBranchName: string;
+  targetBranch: string;
+  remoteOriginUrl: string;
+  oldLocalMainSha?: string | null;
+  oldHeadBranch?: string | null;
+  oldHeadSha?: string | null;
+  expectedRemoteMainSha?: string | null;
+  newCommitSha: string;
+  stagedFilesCount: number;
+  workingTreeFilesBefore: number;
+  workingTreeFilesAfter: number;
+  mainBranchExisted: boolean;
+  uncommittedMergedCount: number;
+  createdAtMs: number;
+}
+
+export interface GitResetExecutionResult {
+  success: boolean;
+  stage: GitResetStage;
+  sessionId: string;
+  repositoryPath: string;
+  targetBranch: string;
+  orphanBranchName: string;
+  previousMainSha?: string | null;
+  newCommitSha?: string | null;
+  remoteOriginUrl?: string | null;
+  remoteVerified: boolean;
+  filesPreservedCount: number;
+  logs: string[];
+  message: string;
+}
+
+export interface GitResetStatusSnapshot {
+  enabled: boolean;
+  isRunning: boolean;
+  stage: GitResetStage;
+  progressPercent: number;
+  currentMessage: string;
+  pendingConfirmation?: GitPreparedResetSession | null;
+  lastErrorCode?: string | null;
+  lastErrorMessage?: string | null;
+}
+
+export interface GitResetProgressEvent {
+  sessionId: string;
+  stage: GitResetStage;
+  progressPercent: number;
+  message: string;
+  targetBranch: string;
+  awaitingConfirmation: boolean;
+  newCommitSha?: string;
+  confirmationToken?: string;
+  errorCode?: string;
+}
+
 export interface BatchUploaderNativePlugin {
   savePatSecure(options: { token: string }): Promise<{ saved: boolean }>;
   getPatStatus(): Promise<{ hasToken: boolean; maskedPreview: string }>;
@@ -157,6 +267,51 @@ export interface BatchUploaderNativePlugin {
   getPendingNotificationAction(): Promise<
     NotificationOpenedEvent & { hasPending: boolean }
   >;
+  getGitHistoryResetConfig(): Promise<{
+    config: GitHistoryResetConfig;
+    status: GitResetStatusSnapshot;
+  }>;
+  setGitHistoryResetEnabled(options: { enabled: boolean }): Promise<{
+    config: GitHistoryResetConfig;
+    status: GitResetStatusSnapshot;
+  }>;
+  updateGitHistoryResetConfig(options: {
+    enabled?: boolean;
+    targetBranch?: string;
+    commitMessage?: string;
+    localRepoPath?: string;
+  }): Promise<{
+    config: GitHistoryResetConfig;
+    status: GitResetStatusSnapshot;
+  }>;
+  getGitHistoryResetStatus(): Promise<GitResetStatusSnapshot>;
+  pickGitRepoDirectorySaf(): Promise<{
+    cancelled: boolean;
+    treeUri?: string;
+    resolvedPath?: string;
+    hasDotGit?: boolean;
+  }>;
+  inspectGitRepositoryForReset(options: {
+    mode: 'local' | 'connected_remote';
+    localRepoPath?: string;
+    owner?: string;
+    repo?: string;
+    token?: string;
+  }): Promise<GitRepoInspectionReport>;
+  prepareGitHistoryReset(options: {
+    mode: 'local' | 'connected_remote';
+    localRepoPath?: string;
+    owner?: string;
+    repo?: string;
+    commitMessage?: string;
+    token?: string;
+  }): Promise<GitPreparedResetSession>;
+  confirmGitHistoryResetPush(options: {
+    confirmationToken: string;
+    owner?: string;
+    token?: string;
+  }): Promise<GitResetExecutionResult>;
+  cancelGitHistoryReset(): Promise<GitResetStatusSnapshot>;
   addListener(
     eventName: 'taskProgress',
     listenerFunc: (event: NativeTaskEvent) => void
@@ -172,6 +327,10 @@ export interface BatchUploaderNativePlugin {
   addListener(
     eventName: 'notificationOpened',
     listenerFunc: (event: NotificationOpenedEvent) => void
+  ): Promise<PluginListenerHandle>;
+  addListener(
+    eventName: 'gitResetProgress',
+    listenerFunc: (event: GitResetProgressEvent) => void
   ): Promise<PluginListenerHandle>;
 }
 
@@ -422,3 +581,35 @@ export async function consumePendingNotificationAction(): Promise<NotificationOp
   }
 }
 
+export async function getGitHistoryResetConfigNative(): Promise<{
+  config: GitHistoryResetConfig;
+  status: GitResetStatusSnapshot;
+} | null> {
+  if (!isNativeAndroid()) return null;
+  try {
+    return await BatchUploaderNative.getGitHistoryResetConfig();
+  } catch {
+    return null;
+  }
+}
+
+export async function setGitHistoryResetEnabledNative(enabled: boolean): Promise<{
+  config: GitHistoryResetConfig;
+  status: GitResetStatusSnapshot;
+} | null> {
+  if (!isNativeAndroid()) return null;
+  return await BatchUploaderNative.setGitHistoryResetEnabled({ enabled });
+}
+
+export async function updateGitHistoryResetConfigNative(options: {
+  enabled?: boolean;
+  targetBranch?: string;
+  commitMessage?: string;
+  localRepoPath?: string;
+}): Promise<{
+  config: GitHistoryResetConfig;
+  status: GitResetStatusSnapshot;
+} | null> {
+  if (!isNativeAndroid()) return null;
+  return await BatchUploaderNative.updateGitHistoryResetConfig(options);
+}

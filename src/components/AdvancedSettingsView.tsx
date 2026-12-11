@@ -16,6 +16,7 @@ import {
   sendTestHeadsUpNotification,
 } from '../native/capacitorBridge';
 import { BiometricSettingsCard } from './BiometricSettingsCard';
+import { GitHistoryResetCard } from './GitHistoryResetCard';
 import { ThemeSelectorCard } from './ThemeSelectorCard';
 
 interface AdvancedSettingsViewProps {
@@ -45,6 +46,18 @@ interface AdvancedSettingsViewProps {
   biometricState?: BiometricSecurityState | null;
   onBiometricStateChange?: (next: BiometricSecurityState) => void;
   onBiometricLocked?: (next: BiometricSecurityState) => void;
+  enableOrphanHistoryReset: boolean;
+  onToggleOrphanHistoryReset: (nextEnabled: boolean) => Promise<void> | void;
+  orphanResetMode: 'local' | 'connected_remote';
+  onOrphanResetModeChange: (nextMode: 'local' | 'connected_remote') => void;
+  orphanResetLocalRepoPath: string;
+  onOrphanResetLocalRepoPathChange: (nextPath: string) => void;
+  orphanResetCommitMessage: string;
+  onOrphanResetCommitMessageChange: (nextMessage: string) => void;
+  connectedOwner: string;
+  connectedRepo: string;
+  pat: string;
+  gitResetProgress: import('../native/capacitorBridge').GitResetProgressEvent | null;
   onShowToast?: (message: string, type?: 'info' | 'success' | 'warning' | 'error') => void;
   onLog?: (message: string, type?: 'info' | 'success' | 'warn' | 'error') => void;
 }
@@ -70,6 +83,18 @@ export function AdvancedSettingsView({
   biometricState,
   onBiometricStateChange,
   onBiometricLocked,
+  enableOrphanHistoryReset,
+  onToggleOrphanHistoryReset,
+  orphanResetMode,
+  onOrphanResetModeChange,
+  orphanResetLocalRepoPath,
+  onOrphanResetLocalRepoPathChange,
+  orphanResetCommitMessage,
+  onOrphanResetCommitMessageChange,
+  connectedOwner,
+  connectedRepo,
+  pat,
+  gitResetProgress,
   onShowToast,
   onLog,
   activeTheme,
@@ -611,6 +636,24 @@ export function AdvancedSettingsView({
           onLog={onLog || (() => {})}
         />
       )}
+
+      <GitHistoryResetCard
+        enabled={enableOrphanHistoryReset}
+        onToggleEnabled={onToggleOrphanHistoryReset}
+        mode={orphanResetMode}
+        onModeChange={onOrphanResetModeChange}
+        localRepoPath={orphanResetLocalRepoPath}
+        onLocalRepoPathChange={onOrphanResetLocalRepoPathChange}
+        commitMessage={orphanResetCommitMessage}
+        onCommitMessageChange={onOrphanResetCommitMessageChange}
+        connectedOwner={connectedOwner}
+        connectedRepo={connectedRepo}
+        pat={pat}
+        isNativeAndroid={isNativeAndroid}
+        resetProgress={gitResetProgress}
+        onShowToast={onShowToast}
+        onLog={onLog}
+      />
     </>
   );
 }

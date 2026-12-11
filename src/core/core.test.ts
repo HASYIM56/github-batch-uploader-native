@@ -692,10 +692,74 @@ test('Android Heads-Up notification channels, receiver, plugin bridge, and tap n
   assert.equal(settingsSrc.includes('handleSendTestHeadsUp'), true);
 });
 
+test('Git Commit History Reset (Orphan Branch) defaults to disabled and integrates across Kotlin, JGit, Gradle, CI, bridge, and UI', async () => {
+  const { DEFAULT_USER_SETTINGS } = await import('../native/indexedDbStore.ts');
+  assert.equal(DEFAULT_USER_SETTINGS.enableOrphanHistoryReset, false);
+  assert.equal(DEFAULT_USER_SETTINGS.orphanResetMode, 'local');
 
+  const rootDir = process.cwd();
+  const requiredFiles = [
+    'android/app/src/main/java/com/hasyim56/batchuploader/gitreset/GitHistoryResetModels.kt',
+    'android/app/src/main/java/com/hasyim56/batchuploader/gitreset/GitHistoryResetConfigStore.kt',
+    'android/app/src/main/java/com/hasyim56/batchuploader/gitreset/GitCommandExecutor.kt',
+    'android/app/src/main/java/com/hasyim56/batchuploader/gitreset/GitHistoryResetService.kt',
+    'android/app/src/test/java/com/hasyim56/batchuploader/GitHistoryResetUnitTest.kt',
+    'src/components/GitHistoryResetCard.tsx',
+  ];
 
+  for (const rel of requiredFiles) {
+    assert.equal(fs.existsSync(path.join(rootDir, rel)), true, `Missing git reset file: ${rel}`);
+  }
 
+  const modelsSrc = fs.readFileSync(
+    path.join(rootDir, 'android/app/src/main/java/com/hasyim56/batchuploader/gitreset/GitHistoryResetModels.kt'),
+    'utf-8'
+  );
+  assert.equal(modelsSrc.includes('val enabled: Boolean = false'), true);
+  assert.equal(modelsSrc.includes('DEFAULT_TARGET_BRANCH = "main"'), true);
+  assert.equal(modelsSrc.includes('DEFAULT_ORPHAN_BRANCH = "latest_branch"'), true);
 
+  const serviceSrc = fs.readFileSync(
+    path.join(rootDir, 'android/app/src/main/java/com/hasyim56/batchuploader/gitreset/GitHistoryResetService.kt'),
+    'utf-8'
+  );
+  assert.equal(serviceSrc.includes('ensureSwitchEnabled()'), true);
+  assert.equal(serviceSrc.includes('AWAITING_CONFIRMATION'), true);
+  assert.equal(serviceSrc.includes('confirmAndForcePushWithLease'), true);
+  assert.equal(serviceSrc.includes('acquireExecutionGuard'), true);
 
+  const executorSrc = fs.readFileSync(
+    path.join(rootDir, 'android/app/src/main/java/com/hasyim56/batchuploader/gitreset/GitCommandExecutor.kt'),
+    'utf-8'
+  );
+  assert.equal(executorSrc.includes('RefLeaseSpec'), true);
+  assert.equal(executorSrc.includes('deleteBranchSafely'), true);
+  assert.equal(executorSrc.includes('renameBranch'), true);
 
+  const gradleSrc = fs.readFileSync(path.join(rootDir, 'android/app/build.gradle'), 'utf-8');
+  assert.equal(gradleSrc.includes('org.eclipse.jgit:org.eclipse.jgit:6.10.0.202406032230-r'), true);
 
+  const proguardSrc = fs.readFileSync(path.join(rootDir, 'android/app/proguard-rules.pro'), 'utf-8');
+  assert.equal(proguardSrc.includes('com.hasyim56.batchuploader.gitreset.**'), true);
+  assert.equal(proguardSrc.includes('org.eclipse.jgit.**'), true);
+
+  const pluginSrc = fs.readFileSync(
+    path.join(rootDir, 'android/app/src/main/java/com/hasyim56/batchuploader/plugin/BatchUploaderPlugin.kt'),
+    'utf-8'
+  );
+  assert.equal(pluginSrc.includes('setGitHistoryResetEnabled'), true);
+  assert.equal(pluginSrc.includes('prepareGitHistoryReset'), true);
+  assert.equal(pluginSrc.includes('confirmGitHistoryResetPush'), true);
+  assert.equal(pluginSrc.includes('gitResetProgress'), true);
+
+  const uiCardSrc = fs.readFileSync(path.join(rootDir, 'src/components/GitHistoryResetCard.tsx'), 'utf-8');
+  assert.equal(uiCardSrc.includes('enableOrphanHistoryResetCheck'), true);
+  assert.equal(uiCardSrc.includes('gitOrphanConfirmModal'), true);
+  assert.equal(uiCardSrc.includes('--force-with-lease'), true);
+  assert.equal(uiCardSrc.includes('fonts.googleapis.com'), false);
+
+  const appSrc = fs.readFileSync(path.join(rootDir, 'src/App.tsx'), 'utf-8');
+  assert.equal(appSrc.includes('enableOrphanHistoryReset'), true);
+  assert.equal(appSrc.includes('handleToggleOrphanHistoryReset'), true);
+  assert.equal(appSrc.includes("addListener(\n        'gitResetProgress'"), true);
+});

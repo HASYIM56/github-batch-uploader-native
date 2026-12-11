@@ -81,12 +81,15 @@ import {
   consumePendingNotificationAction,
   fetchTasksFromExpressBackend,
   getBatterySnapshot,
+  getGitHistoryResetConfigNative,
   getNetworkSnapshot,
+  type GitResetProgressEvent,
   initializeNativeShell,
   isNativeAndroid,
   type NotificationOpenedEvent,
   notifyNativeAppReady,
   resolvePreferredTheme,
+  setGitHistoryResetEnabledNative,
   syncNativeThemeBar,
   syncTaskToExpressBackend,
 } from './native/capacitorBridge';
@@ -203,6 +206,21 @@ export default function App() {
   const [syncPolicy, setSyncPolicy] = useState<BackgroundSyncPolicy>(
     initialSettings.syncPolicy
   );
+  const [enableOrphanHistoryReset, setEnableOrphanHistoryReset] = useState<boolean>(
+    initialSettings.enableOrphanHistoryReset ?? false
+  );
+  const [orphanResetMode, setOrphanResetMode] = useState<'local' | 'connected_remote'>(
+    initialSettings.orphanResetMode || 'local'
+  );
+  const [orphanResetLocalRepoPath, setOrphanResetLocalRepoPath] = useState<string>(
+    initialSettings.orphanResetLocalRepoPath || ''
+  );
+  const [orphanResetCommitMessage, setOrphanResetCommitMessage] = useState<string>(
+    initialSettings.orphanResetCommitMessage ||
+      'chore: initial commit (reset total riwayat Git)'
+  );
+  const [gitResetProgress, setGitResetProgress] =
+    useState<GitResetProgressEvent | null>(null);
 
   // Queue, Tasks, History, Logs, Device Telemetry
   const [files, setFiles] = useState<QueuedFileItem[]>([]);
@@ -369,6 +387,49 @@ export default function App() {
     showToast('Efek visual tema dikembalikan ke bawaan.', 'info');
   }, [showToast]);
 
+  const handleToggleOrphanHistoryReset = useCallback(
+    async (nextEnabled: boolean) => {
+      if (nativeAndroid) {
+        try {
+          const res = await setGitHistoryResetEnabledNative(nextEnabled);
+          const resolved = res?.config?.enabled ?? nextEnabled;
+          setEnableOrphanHistoryReset(resolved);
+          addLog(
+            resolved
+              ? '[Git Reset] Switch Reset Total Riwayat Commit DIAKTIFKAN. Reset hanya berjalan jika dijalankan dan dikonfirmasi secara eksplisit.'
+              : '[Git Reset] Switch Reset Total Riwayat Commit DINONAKTIFKAN. Batch uploader tetap memakai alur Git standar.',
+            resolved ? 'warn' : 'info'
+          );
+          showToast(
+            resolved
+              ? 'Fitur Reset Total Git Commit History diaktifkan (perlu konfirmasi eksplisit sebelum push).'
+              : 'Fitur Reset Total Git Commit History dinonaktifkan (mode aman).',
+            resolved ? 'warning' : 'info'
+          );
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          showToast(msg, 'error');
+          addLog(`[Git Reset] Gagal mengubah switch: ${msg}`, 'error');
+        }
+      } else {
+        setEnableOrphanHistoryReset(nextEnabled);
+        addLog(
+          nextEnabled
+            ? '[Git Reset] Switch Reset Total Riwayat Commit DIAKTIFKAN (Web preview).'
+            : '[Git Reset] Switch Reset Total Riwayat Commit DINONAKTIFKAN (mode aman).',
+          nextEnabled ? 'warn' : 'info'
+        );
+        showToast(
+          nextEnabled
+            ? 'Fitur Reset Total Git Commit History diaktifkan.'
+            : 'Fitur Reset Total Git Commit History dinonaktifkan.',
+          nextEnabled ? 'warning' : 'info'
+        );
+      }
+    },
+    [addLog, nativeAndroid, showToast]
+  );
+
   // Persist non-sensitive settings
   useEffect(() => {
     saveSettingsToLocalStorage({
@@ -381,6 +442,10 @@ export default function App() {
       ignoreHidden,
       appendTimestamp,
       syncPolicy,
+      enableOrphanHistoryReset,
+      orphanResetMode,
+      orphanResetLocalRepoPath,
+      orphanResetCommitMessage,
     });
   }, [
     customIgnoreInput,
@@ -392,6 +457,10 @@ export default function App() {
     ignoreHidden,
     appendTimestamp,
     syncPolicy,
+    enableOrphanHistoryReset,
+    orphanResetMode,
+    orphanResetLocalRepoPath,
+    orphanResetCommitMessage,
   ]);
 
   // Persist commit history
@@ -606,10 +675,25 @@ export default function App() {
       };
       document.addEventListener('visibilitychange', onVisibilityChange);
 
+      const nativeGitResetPromise = getGitHistoryResetConfigNative()
+        .then((res) => {
+          if (!disposed && res?.config) {
+            setEnableOrphanHistoryReset(Boolean(res.config.enabled));
+            if (res.config.localRepoPath) {
+              setOrphanResetLocalRepoPath(res.config.localRepoPath);
+            }
+            if (res.config.commitMessage) {
+              setOrphanResetCommitMessage(res.config.commitMessage);
+            }
+          }
+        })
+        .catch(() => {});
+
       Promise.allSettled([
         nativeBioPromise,
         nativePatPromise,
         nativeTasksPromise,
+        nativeGitResetPromise,
         pendingNotifPromise,
         metricsPromise,
         fontsReadyPromise,
@@ -756,6 +840,13 @@ export default function App() {
         }
       );
 
+      const gitResetHandlePromise = BatchUploaderNative.addListener(
+        'gitResetProgress',
+        (ev) => {
+          setGitResetProgress(ev);
+        }
+      );
+
       // Additive isolated native listeners for GitHub Batch Upload (Octokit.NET)
       OctokitBatchUploadNative.getSelectedUploadMethod()
         .then((res) => {
@@ -854,6 +945,7 @@ export default function App() {
         fHandlePromise.then((h) => h.remove()).catch(() => {});
         lHandlePromise.then((h) => h.remove()).catch(() => {});
         notifHandlePromise.then((h) => h.remove()).catch(() => {});
+        gitResetHandlePromise.then((h) => h.remove()).catch(() => {});
         bioLockHandlePromise.then((h) => h.remove()).catch(() => {});
         bioStatusHandlePromise.then((h) => h.remove()).catch(() => {});
         octokitTaskHandlePromise.then((h) => h.remove()).catch(() => {});
@@ -2702,6 +2794,18 @@ export default function App() {
               biometricState={biometricState}
               onBiometricStateChange={setBiometricState}
               onBiometricLocked={setBiometricState}
+              enableOrphanHistoryReset={enableOrphanHistoryReset}
+              onToggleOrphanHistoryReset={handleToggleOrphanHistoryReset}
+              orphanResetMode={orphanResetMode}
+              onOrphanResetModeChange={setOrphanResetMode}
+              orphanResetLocalRepoPath={orphanResetLocalRepoPath}
+              onOrphanResetLocalRepoPathChange={setOrphanResetLocalRepoPath}
+              orphanResetCommitMessage={orphanResetCommitMessage}
+              onOrphanResetCommitMessageChange={setOrphanResetCommitMessage}
+              connectedOwner={owner}
+              connectedRepo={repo}
+              pat={pat}
+              gitResetProgress={gitResetProgress}
               onShowToast={showToast}
               onLog={addLog}
             />

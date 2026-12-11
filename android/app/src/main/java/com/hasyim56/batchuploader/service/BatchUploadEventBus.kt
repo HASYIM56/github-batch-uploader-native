@@ -42,6 +42,18 @@ sealed class UploadBusEvent {
         val message: String,
         val type: String
     ) : UploadBusEvent()
+
+    data class GitResetProgress(
+        val sessionId: String,
+        val stage: String,
+        val progressPercent: Int,
+        val message: String,
+        val newCommitSha: String? = null,
+        val targetBranch: String = "main",
+        val awaitingConfirmation: Boolean = false,
+        val confirmationToken: String? = null,
+        val errorCode: String? = null
+    ) : UploadBusEvent()
 }
 
 object BatchUploadEventBus {

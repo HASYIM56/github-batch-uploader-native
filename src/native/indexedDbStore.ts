@@ -23,6 +23,10 @@ export interface PersistedUserSettings {
   keepRootFolder: boolean;
   ignoreHidden: boolean;
   appendTimestamp: boolean;
+  enableOrphanHistoryReset: boolean;
+  orphanResetMode: 'local' | 'connected_remote';
+  orphanResetLocalRepoPath: string;
+  orphanResetCommitMessage: string;
   syncPolicy: BackgroundSyncPolicy;
 }
 
@@ -35,6 +39,10 @@ export const DEFAULT_USER_SETTINGS: PersistedUserSettings = {
   keepRootFolder: true,
   ignoreHidden: true,
   appendTimestamp: false,
+  enableOrphanHistoryReset: false,
+  orphanResetMode: 'local',
+  orphanResetLocalRepoPath: '',
+  orphanResetCommitMessage: 'chore: initial commit (reset total riwayat Git)',
   syncPolicy: DEFAULT_SYNC_POLICY,
 };
 

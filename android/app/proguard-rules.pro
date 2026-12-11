@@ -54,3 +54,20 @@
 -dontwarn kotlinx.coroutines.DebugProbesKt
 -dontwarn androidx.room.paging.**
 -dontwarn org.codehaus.mojo.animal_sniffer.**
+
+# Keep Complete Git Commit History Reset (Orphan Branch) module and Eclipse JGit transport/core classes
+-keep class com.hasyim56.batchuploader.gitreset.** { *; }
+-keep class org.eclipse.jgit.** { *; }
+-keepclassmembers class org.eclipse.jgit.** { *; }
+-dontwarn org.eclipse.jgit.**
+-dontwarn org.slf4j.**
+-dontwarn java.lang.management.**
+-dontwarn javax.naming.**
+-dontwarn org.ietf.jgss.**
+-dontwarn javax.security.auth.kerberos.**
+-dontwarn org.bouncycastle.**
+-dontwarn com.jcraft.jsch.**
+-dontwarn org.apache.sshd.**
+-dontwarn net.i2p.crypto.**
+-dontwarn com.googlecode.javaewah.**
+-dontwarn org.apache.commons.codec.**
