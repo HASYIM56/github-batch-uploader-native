@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView
+    x:Class="Hasyim56.BatchUploader.Maui.Controls.BottomNavBarView"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:Hasyim56.BatchUploader.Maui.Core.ViewModels;assembly=Hasyim56.BatchUploader.Maui.Core"
+    x:DataType="vm:MainShellViewModel">
+
+    <VerticalStackLayout Spacing="0" BackgroundColor="{DynamicResource AppSurfaceColor}">
+        <BoxView HeightRequest="1" Color="{DynamicResource AppLineColor}" />
+        <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="8" Padding="12,8">
+
+            <Button
+                Text="Upload"
+                FontFamily="{DynamicResource AppBodyBoldFont}"
+                FontSize="12"
+                CornerRadius="{DynamicResource AppButtonCornerRadiusInt}"
+                MinimumHeightRequest="46"
+                BackgroundColor="{Binding IsWorkspaceActive, Converter={StaticResource BoolToActiveAccentConverter}}"
+                TextColor="{Binding IsWorkspaceActive, Converter={StaticResource BoolToActiveTextColorConverter}}"
+                Command="{Binding NavigateCommand}"
+                CommandParameter="workspace" />
+
+            <Button
+                Grid.Column="1"
+                Text="Explorer"
+                FontFamily="{DynamicResource AppBodyBoldFont}"
+                FontSize="12"
+                CornerRadius="{DynamicResource AppButtonCornerRadiusInt}"
+                MinimumHeightRequest="46"
+                BackgroundColor="{Binding IsExplorerActive, Converter={StaticResource BoolToActiveAccentConverter}}"
+                TextColor="{Binding IsExplorerActive, Converter={StaticResource BoolToActiveTextColorConverter}}"
+                Command="{Binding NavigateCommand}"
+                CommandParameter="explorer" />
+
+            <Button
+                Grid.Column="2"
+                Text="Riwayat"
+                FontFamily="{DynamicResource AppBodyBoldFont}"
+                FontSize="12"
+                CornerRadius="{DynamicResource AppButtonCornerRadiusInt}"
+                MinimumHeightRequest="46"
+                BackgroundColor="{Binding IsHistoryActive, Converter={StaticResource BoolToActiveAccentConverter}}"
+                TextColor="{Binding IsHistoryActive, Converter={StaticResource BoolToActiveTextColorConverter}}"
+                Command="{Binding NavigateCommand}"
+                CommandParameter="history" />
+
+            <Button
+                Grid.Column="3"
+                Text="Setelan"
+                FontFamily="{DynamicResource AppBodyBoldFont}"
+                FontSize="12"
+                CornerRadius="{DynamicResource AppButtonCornerRadiusInt}"
+                MinimumHeightRequest="46"
+                BackgroundColor="{Binding IsSettingsActive, Converter={StaticResource BoolToActiveAccentConverter}}"
+                TextColor="{Binding IsSettingsActive, Converter={StaticResource BoolToActiveTextColorConverter}}"
+                Command="{Binding NavigateCommand}"
+                CommandParameter="settings" />
+        </Grid>
+    </VerticalStackLayout>
+</ContentView>

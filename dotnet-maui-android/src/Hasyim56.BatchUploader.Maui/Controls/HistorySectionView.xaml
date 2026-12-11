@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView
+    x:Class="Hasyim56.BatchUploader.Maui.Controls.HistorySectionView"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:models="clr-namespace:Hasyim56.BatchUploader.Maui.Core.Models;assembly=Hasyim56.BatchUploader.Maui.Core"
+    xmlns:vm="clr-namespace:Hasyim56.BatchUploader.Maui.Core.ViewModels;assembly=Hasyim56.BatchUploader.Maui.Core"
+    x:DataType="vm:HistoryViewModel">
+
+    <VerticalStackLayout Spacing="16">
+        <Border Style="{StaticResource SurfaceCardBorder}">
+            <VerticalStackLayout Spacing="12">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                    <VerticalStackLayout Spacing="2">
+                        <Label Text="HISTORY LOGS" Style="{StaticResource EyebrowLabel}" />
+                        <Label Text="Riwayat Batch Upload" Style="{StaticResource SectionHeadingLabel}" FontSize="20" />
+                    </VerticalStackLayout>
+                    <Button
+                        Grid.Column="1"
+                        Text="Bersihkan"
+                        Style="{StaticResource GhostCompactButton}"
+                        Command="{Binding ClearCommand}" />
+                </Grid>
+
+                <Label
+                    Text="{Binding TotalCount, StringFormat='{0} sesi commit tercatat di penyimpanan lokal.'}"
+                    Style="{StaticResource MutedCaptionLabel}" />
+
+                <!-- Empty State -->
+                <Border Style="{StaticResource ElevatedCardBorder}" IsVisible="{Binding IsEmpty}">
+                    <VerticalStackLayout Spacing="6" Padding="8">
+                        <Label Text="Belum ada riwayat commit" Style="{StaticResource BodyBoldLabel}" />
+                        <Label Text="Lakukan batch upload pertama dari Workspace untuk melihat SHA commit, jumlah file, dan status di sini." Style="{StaticResource MutedCaptionLabel}" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- History Cards List (Virtualized RecyclerView) -->
+                <CollectionView
+                    ItemsSource="{Binding Items}"
+                    HeightRequest="460"
+                    IsVisible="{Binding IsEmpty, Converter={StaticResource InverseBoolConverter}}"
+                    SelectionMode="None"
+                    ItemSizingStrategy="MeasureFirstItem">
+                    <CollectionView.ItemsLayout>
+                        <LinearItemsLayout Orientation="Vertical" ItemSpacing="10" />
+                    </CollectionView.ItemsLayout>
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate x:DataType="models:UploadHistoryRecord">
+                            <Border Style="{StaticResource ElevatedCardBorder}">
+                                <VerticalStackLayout Spacing="8">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <Label
+                                            Text="{Binding RepositorySlug}"
+                                            Style="{StaticResource BodyBoldLabel}"
+                                            LineBreakMode="TailTruncation" />
+                                        <Border
+                                            Grid.Column="1"
+                                            Padding="8,3"
+                                            BackgroundColor="{Binding Status, Converter={StaticResource StatusToBrushConverter}}"
+                                            StrokeThickness="0">
+                                            <Border.StrokeShape>
+                                                <RoundRectangle CornerRadius="{DynamicResource AppInputCornerRadius}" />
+                                            </Border.StrokeShape>
+                                            <Label
+                                                Text="{Binding Status}"
+                                                FontFamily="{DynamicResource AppMonoFont}"
+                                                FontSize="10"
+                                                TextColor="{DynamicResource AppOnAccentColor}" />
+                                        </Border>
+                                    </Grid>
+
+                                    <Label
+                                        Text="{Binding CommitMessage}"
+                                        Style="{StaticResource BodyLabel}"
+                                        FontSize="13" />
+
+                                    <FlexLayout Wrap="Wrap" AlignItems="Center">
+                                        <Label
+                                            Text="{Binding FileCount, StringFormat='{0} file · '}"
+                                            Style="{StaticResource MonoCodeLabel}"
+                                            FontSize="11"
+                                            TextColor="{DynamicResource AppMutedColor}" />
+                                        <Label
+                                            Text="{Binding TotalBytes, Converter={StaticResource BytesToReadableSizeConverter}}"
+                                            Style="{StaticResource MonoCodeLabel}"
+                                            FontSize="11"
+                                            TextColor="{DynamicResource AppMutedColor}" />
+                                        <Label
+                                            Text="{Binding CommitSha, StringFormat=' · SHA {0}'}"
+                                            Style="{StaticResource MonoCodeLabel}"
+                                            FontSize="11"
+                                            TextColor="{DynamicResource AppAccentColor}"
+                                            IsVisible="{Binding CommitSha, Converter={StaticResource StringNotEmptyConverter}}" />
+                                    </FlexLayout>
+
+                                    <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding CommitUrl, Converter={StaticResource StringNotEmptyConverter}}">
+                                        <Label
+                                            Text="{Binding ErrorSummary}"
+                                            Style="{StaticResource MutedCaptionLabel}"
+                                            TextColor="{DynamicResource AppErrColor}"
+                                            IsVisible="{Binding ErrorSummary, Converter={StaticResource StringNotEmptyConverter}}" />
+                                        <Button
+                                            Grid.Column="1"
+                                            Text="Buka di GitHub ↗"
+                                            Style="{StaticResource GhostCompactButton}"
+                                            Command="{Binding Source={RelativeSource AncestorType={x:Type vm:HistoryViewModel}}, Path=OpenCommitUrlCommand}"
+                                            CommandParameter="{Binding CommitUrl}" />
+                                    </Grid>
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+            </VerticalStackLayout>
+        </Border>
+    </VerticalStackLayout>
+</ContentView>

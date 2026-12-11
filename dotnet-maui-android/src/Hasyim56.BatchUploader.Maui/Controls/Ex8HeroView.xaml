@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView
+    x:Class="Hasyim56.BatchUploader.Maui.Controls.Ex8HeroView"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:Hasyim56.BatchUploader.Maui.Core.ViewModels;assembly=Hasyim56.BatchUploader.Maui.Core"
+    x:DataType="vm:MainShellViewModel">
+
+    <Border Style="{StaticResource SurfaceCardBorder}">
+        <VerticalStackLayout Spacing="16">
+
+            <HorizontalStackLayout Spacing="10" VerticalOptions="Center">
+                <BoxView WidthRequest="24" HeightRequest="1" Color="{DynamicResource AppAccentColor}" VerticalOptions="Center" />
+                <Label Text="ATOMIC GIT TREES" Style="{StaticResource EyebrowLabel}" VerticalOptions="Center" />
+            </HorizontalStackLayout>
+
+            <VerticalStackLayout Spacing="6">
+                <Label
+                    Text="GitHub Batch Uploader"
+                    Style="{StaticResource DisplayHeadingLabel}"
+                    FontSize="30" />
+                <Label
+                    Text="Unggah folder dan struktur direktori ke GitHub dalam satu commit atomik yang rapi, konsisten, dan aman di latar belakang."
+                    Style="{StaticResource BodyLabel}"
+                    TextColor="{DynamicResource AppMutedColor}" />
+            </VerticalStackLayout>
+
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                <Button
+                    x:Name="StartPickButton"
+                    Text="Pilih Folder"
+                    Style="{StaticResource PrimaryActionButton}"
+                    Command="{Binding Workspace.PickFolderCommand}" />
+                <Button
+                    Grid.Column="1"
+                    Text="Explorer"
+                    Style="{StaticResource SecondaryActionButton}"
+                    Command="{Binding NavigateCommand}"
+                    CommandParameter="explorer" />
+            </Grid>
+
+            <!-- Compact Live Target & Queue Summary -->
+            <Border Style="{StaticResource ElevatedCardBorder}">
+                <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,*" RowSpacing="12" ColumnSpacing="12">
+                    <VerticalStackLayout Spacing="2">
+                        <Label Text="TARGET" Style="{StaticResource EyebrowLabel}" FontSize="9" />
+                        <Label Text="{Binding Workspace.TargetSlug}" Style="{StaticResource MonoCodeLabel}" LineBreakMode="TailTruncation" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="1" Spacing="2">
+                        <Label Text="VISIBILITAS" Style="{StaticResource EyebrowLabel}" FontSize="9" />
+                        <Label Text="{Binding VisibilityLabel}" Style="{StaticResource MonoCodeLabel}" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Row="1" Spacing="2">
+                        <Label Text="ENGINE" Style="{StaticResource EyebrowLabel}" FontSize="9" />
+                        <Label Text="Octokit.NET REST" Style="{StaticResource MonoCodeLabel}" FontSize="11" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Row="1" Grid.Column="1" Spacing="2">
+                        <Label Text="ANTREAN" Style="{StaticResource EyebrowLabel}" FontSize="9" />
+                        <Label Text="{Binding Workspace.TotalFilesCount, StringFormat='{0} file staged'}" Style="{StaticResource MonoCodeLabel}" />
+                    </VerticalStackLayout>
+                </Grid>
+            </Border>
+        </VerticalStackLayout>
+    </Border>
+</ContentView>

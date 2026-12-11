@@ -1,0 +1,6 @@
+{
+  "name": "GitHub Batch Folder Uploader Pro",
+  "description": "Hybrid-native Android & Web batch folder uploader for GitHub using Git Trees API (single commit) with background task execution.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

@@ -1,0 +1,231 @@
+{
+  "version": 2,
+  "generatedFor": "GitHub Batch Folder Uploader Pro",
+  "offlineReady": true,
+  "families": [
+    {
+      "family": "Pixelify Sans",
+      "cssVariable": "--f-px",
+      "androidResFont": "@font/pixelify_sans",
+      "variants": [
+        {
+          "weight": 400,
+          "style": "normal",
+          "assetPath": "fonts/pixelify-sans/pixelify-sans-400.ttf",
+          "resName": "pixelify_sans_regular"
+        },
+        {
+          "weight": 500,
+          "style": "normal",
+          "assetPath": "fonts/pixelify-sans/pixelify-sans-500.ttf",
+          "resName": "pixelify_sans_medium"
+        },
+        {
+          "weight": 600,
+          "style": "normal",
+          "assetPath": "fonts/pixelify-sans/pixelify-sans-600.ttf",
+          "resName": "pixelify_sans_semibold"
+        },
+        {
+          "weight": 700,
+          "style": "normal",
+          "assetPath": "fonts/pixelify-sans/pixelify-sans-700.ttf",
+          "resName": "pixelify_sans_bold"
+        }
+      ]
+    },
+    {
+      "family": "Space Grotesk",
+      "cssVariable": "--f-b",
+      "androidResFont": "@font/space_grotesk",
+      "variants": [
+        {
+          "weight": 400,
+          "style": "normal",
+          "assetPath": "fonts/space-grotesk/space-grotesk-400.ttf",
+          "resName": "space_grotesk_regular"
+        },
+        {
+          "weight": 500,
+          "style": "normal",
+          "assetPath": "fonts/space-grotesk/space-grotesk-500.ttf",
+          "resName": "space_grotesk_medium"
+        },
+        {
+          "weight": 600,
+          "style": "normal",
+          "assetPath": "fonts/space-grotesk/space-grotesk-600.ttf",
+          "resName": "space_grotesk_semibold"
+        },
+        {
+          "weight": 700,
+          "style": "normal",
+          "assetPath": "fonts/space-grotesk/space-grotesk-700.ttf",
+          "resName": "space_grotesk_bold"
+        }
+      ]
+    },
+    {
+      "family": "Space Mono",
+      "cssVariable": "--f-m",
+      "androidResFont": "@font/space_mono",
+      "variants": [
+        {
+          "weight": 400,
+          "style": "normal",
+          "assetPath": "fonts/space-mono/space-mono-400.ttf",
+          "resName": "space_mono_regular"
+        },
+        {
+          "weight": 400,
+          "style": "italic",
+          "assetPath": "fonts/space-mono/space-mono-400-italic.ttf",
+          "resName": "space_mono_italic"
+        },
+        {
+          "weight": 700,
+          "style": "normal",
+          "assetPath": "fonts/space-mono/space-mono-700.ttf",
+          "resName": "space_mono_bold"
+        },
+        {
+          "weight": 700,
+          "style": "italic",
+          "assetPath": "fonts/space-mono/space-mono-700-italic.ttf",
+          "resName": "space_mono_bold_italic"
+        }
+      ]
+    },
+    {
+      "family": "Plus Jakarta Sans",
+      "cssVariable": "--f-jakarta",
+      "androidResFont": "@font/plus_jakarta_sans",
+      "variants": [
+        {
+          "weight": 400,
+          "style": "normal",
+          "assetPath": "fonts/plus-jakarta-sans/plus-jakarta-sans-400.ttf",
+          "resName": "plus_jakarta_sans_regular"
+        },
+        {
+          "weight": 500,
+          "style": "normal",
+          "assetPath": "fonts/plus-jakarta-sans/plus-jakarta-sans-500.ttf",
+          "resName": "plus_jakarta_sans_medium"
+        },
+        {
+          "weight": 600,
+          "style": "normal",
+          "assetPath": "fonts/plus-jakarta-sans/plus-jakarta-sans-600.ttf",
+          "resName": "plus_jakarta_sans_semibold"
+        },
+        {
+          "weight": 700,
+          "style": "normal",
+          "assetPath": "fonts/plus-jakarta-sans/plus-jakarta-sans-700.ttf",
+          "resName": "plus_jakarta_sans_bold"
+        },
+        {
+          "weight": 800,
+          "style": "normal",
+          "assetPath": "fonts/plus-jakarta-sans/plus-jakarta-sans-800.ttf",
+          "resName": "plus_jakarta_sans_extrabold"
+        }
+      ]
+    },
+    {
+      "family": "Inter",
+      "cssVariable": "--f-inter",
+      "androidResFont": "@font/inter",
+      "variants": [
+        {
+          "weight": 400,
+          "style": "normal",
+          "assetPath": "fonts/inter/inter-400.ttf",
+          "resName": "inter_regular"
+        },
+        {
+          "weight": 500,
+          "style": "normal",
+          "assetPath": "fonts/inter/inter-500.ttf",
+          "resName": "inter_medium"
+        },
+        {
+          "weight": 600,
+          "style": "normal",
+          "assetPath": "fonts/inter/inter-600.ttf",
+          "resName": "inter_semibold"
+        },
+        {
+          "weight": 700,
+          "style": "normal",
+          "assetPath": "fonts/inter/inter-700.ttf",
+          "resName": "inter_bold"
+        }
+      ]
+    },
+    {
+      "family": "DM Sans",
+      "cssVariable": "--f-dm-sans",
+      "androidResFont": "@font/dm_sans",
+      "variants": [
+        {
+          "weight": 400,
+          "style": "normal",
+          "assetPath": "fonts/dm-sans/dm-sans-400.ttf",
+          "resName": "dm_sans_regular"
+        },
+        {
+          "weight": 500,
+          "style": "normal",
+          "assetPath": "fonts/dm-sans/dm-sans-500.ttf",
+          "resName": "dm_sans_medium"
+        },
+        {
+          "weight": 600,
+          "style": "normal",
+          "assetPath": "fonts/dm-sans/dm-sans-600.ttf",
+          "resName": "dm_sans_semibold"
+        },
+        {
+          "weight": 700,
+          "style": "normal",
+          "assetPath": "fonts/dm-sans/dm-sans-700.ttf",
+          "resName": "dm_sans_bold"
+        }
+      ]
+    },
+    {
+      "family": "DM Serif Display",
+      "cssVariable": "--f-dm-serif",
+      "androidResFont": "@font/dm_serif_display",
+      "variants": [
+        {
+          "weight": 400,
+          "style": "normal",
+          "assetPath": "fonts/dm-serif-display/dm-serif-display-400.ttf",
+          "resName": "dm_serif_display_regular"
+        },
+        {
+          "weight": 400,
+          "style": "italic",
+          "assetPath": "fonts/dm-serif-display/dm-serif-display-400-italic.ttf",
+          "resName": "dm_serif_display_italic"
+        }
+      ]
+    },
+    {
+      "family": "Italianno",
+      "cssVariable": "--f-script",
+      "androidResFont": "@font/italianno",
+      "variants": [
+        {
+          "weight": 400,
+          "style": "normal",
+          "assetPath": "fonts/italianno/italianno-400.ttf",
+          "resName": "italianno_regular"
+        }
+      ]
+    }
+  ]
+}

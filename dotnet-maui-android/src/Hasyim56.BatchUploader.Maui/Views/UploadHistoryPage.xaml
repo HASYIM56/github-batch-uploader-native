@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:Hasyim56.BatchUploader.Maui.Core.ViewModels;assembly=Hasyim56.BatchUploader.Maui.Core"
+    xmlns:models="clr-namespace:Hasyim56.BatchUploader.Maui.Core.Models;assembly=Hasyim56.BatchUploader.Maui.Core"
+    xmlns:controls="clr-namespace:Hasyim56.BatchUploader.Maui.Controls"
+    x:Class="Hasyim56.BatchUploader.Maui.Views.UploadHistoryPage"
+    x:DataType="vm:UploadHistoryViewModel"
+    Title="{Binding Title}">
+
+    <RefreshView IsRefreshing="{Binding IsLoading}" Command="{Binding LoadHistoryCommand}">
+        <ScrollView>
+            <VerticalStackLayout Padding="16" Spacing="16">
+
+                <!-- Filter Chips -->
+                <Grid ColumnDefinitions="*,*,*,Auto" ColumnSpacing="6">
+                    <Button Grid.Column="0" Text="Semua" Style="{StaticResource SecondaryActionButton}" Command="{Binding SetFilterCommand}" CommandParameter="all" />
+                    <Button Grid.Column="1" Text="Sukses" Style="{StaticResource SecondaryActionButton}" Command="{Binding SetFilterCommand}" CommandParameter="completed" />
+                    <Button Grid.Column="2" Text="Gagal" Style="{StaticResource SecondaryActionButton}" Command="{Binding SetFilterCommand}" CommandParameter="failed" />
+                    <Button Grid.Column="3" Text="Clear" Style="{StaticResource DangerActionButton}" Command="{Binding ClearHistoryCommand}" />
+                </Grid>
+
+                <controls:StateFeedbackView
+                    IsLoading="{Binding IsLoading}"
+                    HasError="{Binding HasError}"
+                    ErrorMessage="{Binding ErrorMessage}"
+                    IsEmpty="{Binding IsEmpty}"
+                    EmptyMessage="{Binding EmptyMessage}"
+                    EmptyIllustration="empty_history_illustration.png" />
+
+                <VerticalStackLayout BindableLayout.ItemsSource="{Binding HistoryItems}" Spacing="10">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="models:UploadHistoryRecord">
+                            <Border Style="{StaticResource SurfaceCardBorder}">
+                                <VerticalStackLayout Spacing="6">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <VerticalStackLayout Grid.Column="0" Spacing="2">
+                                            <Label Text="{Binding RepositorySlug}" Style="{StaticResource SectionHeadingLabel}" FontSize="15" />
+                                            <Label Text="{Binding WorkflowName}" Style="{StaticResource MutedCaptionLabel}" />
+                                        </VerticalStackLayout>
+                                        <controls:StatusBadgeView
+                                            Grid.Column="1"
+                                            StatusText="{Binding Status}"
+                                            BadgeColor="{Binding Status, Converter={StaticResource StatusToBrushConverter}}" />
+                                    </Grid>
+
+                                    <Label Text="{Binding CommitMessage}" Style="{StaticResource BodyLabel}" />
+                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                        <Label Grid.Column="0" Text="{Binding ShortSha, StringFormat='Commit: {0}'}" Style="{StaticResource MonoCodeLabel}" />
+                                        <Label Grid.Column="1" Text="{Binding TotalBytes, Converter={StaticResource BytesToReadableSizeConverter}}" Style="{StaticResource MonoCodeLabel}" HorizontalTextAlignment="End" />
+                                    </Grid>
+                                    <Label
+                                        Text="{Binding ErrorSummary}"
+                                        IsVisible="{Binding ErrorSummary, Converter={StaticResource StringNotEmptyConverter}}"
+                                        Style="{StaticResource MutedCaptionLabel}"
+                                        TextColor="{DynamicResource AppErrColor}" />
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+
+            </VerticalStackLayout>
+        </ScrollView>
+    </RefreshView>
+</ContentPage>

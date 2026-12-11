@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/native_splash_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/splash_bg"
+    android:clickable="true"
+    android:focusable="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <FrameLayout
+            android:id="@+id/native_splash_logo_frame"
+            android:layout_width="124dp"
+            android:layout_height="124dp"
+            android:background="@drawable/bg_splash_logo_frame"
+            android:paddingStart="8dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="14dp">
+
+            <ImageView
+                android:id="@+id/native_splash_logo"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@string/app_name"
+                android:scaleType="fitCenter"
+                android:src="@drawable/h56_logo" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/native_splash_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:gravity="center"
+            android:letterSpacing="-0.02"
+            android:lineSpacingMultiplier="1.08"
+            android:text="@string/splash_title"
+            android:textColor="@color/splash_text_primary"
+            android:textSize="28sp"
+            android:textStyle="bold"
+            app:fontFamily="@font/pixelify_sans" />
+
+        <TextView
+            android:id="@+id/native_splash_subtitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:gravity="center"
+            android:letterSpacing="0.04"
+            android:text="@string/splash_subtitle"
+            android:textColor="@color/splash_text_secondary"
+            android:textSize="13sp"
+            app:fontFamily="@font/space_mono" />
+
+        <ProgressBar
+            android:id="@+id/native_splash_progress"
+            style="@android:style/Widget.ProgressBar.Horizontal"
+            android:layout_width="184dp"
+            android:layout_height="4dp"
+            android:layout_marginTop="28dp"
+            android:background="@color/splash_track_bg"
+            android:indeterminate="true"
+            android:indeterminateTint="@color/splash_accent" />
+    </LinearLayout>
+
+</FrameLayout>

@@ -1,0 +1,168 @@
+apply plugin: 'com.android.application'
+apply plugin: 'com.android.legacy-kapt'
+
+def configuredAppId = project.findProperty("APP_ID") ?: System.getenv("ANDROID_APP_ID") ?: "com.hasyim56.batchuploader"
+def configuredVersionCode = (project.findProperty("APP_VERSION_CODE") ?: System.getenv("ANDROID_VERSION_CODE") ?: "1").toInteger()
+def configuredVersionName = project.findProperty("APP_VERSION_NAME") ?: System.getenv("ANDROID_VERSION_NAME") ?: "1.0.0"
+
+android {
+    namespace "com.hasyim56.batchuploader"
+    compileSdk rootProject.ext.compileSdkVersion
+
+    base {
+        archivesName.set("github-batch-uploader-v${configuredVersionName}")
+    }
+
+    defaultConfig {
+        applicationId configuredAppId
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode configuredVersionCode
+        versionName configuredVersionName
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+            ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+        javaCompileOptions {
+            annotationProcessorOptions {
+                arguments += ["room.schemaLocation": "$projectDir/schemas".toString()]
+            }
+        }
+    }
+
+    signingConfigs {
+        release {
+            def ksPath = (System.getenv("ANDROID_KEYSTORE_PATH") ?: project.findProperty("RELEASE_STORE_FILE"))?.toString()?.trim()
+            def ksPass = (System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: project.findProperty("RELEASE_STORE_PASSWORD"))?.toString()?.trim()
+            def ksAlias = (System.getenv("ANDROID_KEY_ALIAS") ?: project.findProperty("RELEASE_KEY_ALIAS"))?.toString()?.trim()
+            def ksKeyPass = (System.getenv("ANDROID_KEY_PASSWORD") ?: project.findProperty("RELEASE_KEY_PASSWORD"))?.toString()?.trim()
+            if (ksPath && ksPass && ksAlias && ksKeyPass && file(ksPath).isFile()) {
+                storeFile file(ksPath)
+                storePassword ksPass
+                keyAlias ksAlias
+                keyPassword ksKeyPass
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix ".debug"
+            versionNameSuffix "-debug"
+        }
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (signingConfigs.release.storeFile != null) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    packaging {
+        resources {
+            excludes += [
+                'META-INF/DEPENDENCIES',
+                'META-INF/LICENSE',
+                'META-INF/LICENSE.txt',
+                'META-INF/license.txt',
+                'META-INF/LICENSE.md',
+                'META-INF/NOTICE',
+                'META-INF/NOTICE.txt',
+                'META-INF/notice.txt',
+                'META-INF/NOTICE.md',
+                'META-INF/ASL2.0',
+                'META-INF/INDEX.LIST',
+                'META-INF/ECLIPSE_.SF',
+                'META-INF/ECLIPSE_.RSA',
+                'META-INF/ECLIPSE_.DSA',
+                'plugin.properties',
+                'about.html',
+                'OSGI-OPT/**'
+            ]
+        }
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.core:core-ktx:$androidxCoreVersion"
+    implementation "androidx.activity:activity-ktx:$androidxActivityVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation "androidx.documentfile:documentfile:1.1.0"
+
+    // Kotlin Coroutines
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2"
+
+    // Room Persistent Task Queue
+    def roomVersion = "2.8.5"
+    implementation "androidx.room:room-runtime:$roomVersion"
+    implementation "androidx.room:room-ktx:$roomVersion"
+    kapt "androidx.room:room-compiler:$roomVersion"
+
+    // WorkManager for constrained & recoverable background execution
+    implementation "androidx.work:work-runtime-ktx:2.11.0"
+
+    // OkHttp for streaming GitHub REST API uploads
+    implementation "com.squareup.okhttp3:okhttp:4.12.0"
+
+    // AndroidX Security Crypto for EncryptedSharedPreferences (PAT storage)
+    implementation "androidx.security:security-crypto:1.1.0"
+
+    // AndroidX BiometricPrompt & BiometricManager (Official Android Biometric API)
+    implementation "androidx.biometric:biometric:1.1.0"
+
+    // Eclipse JGit for native Git orphan branch history reset & --force-with-lease push
+    implementation "org.eclipse.jgit:org.eclipse.jgit:6.10.0.202406032230-r"
+
+    // Go Local Database Engine (gomobile bind AAR output when compiled)
+    def goBiometricAar = file('libs/biometricdb.aar')
+    if (goBiometricAar.exists()) {
+        implementation files('libs/biometricdb.aar')
+    }
+
+    implementation project(':capacitor-android')
+
+    testImplementation "junit:junit:$junitVersion"
+    testImplementation "org.json:json:20250517"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+}
+
+apply from: 'capacitor.build.gradle'
+
+// Serialize kapt tasks so concurrent workers never corrupt exported Room schema JSON
+tasks.matching { it.name == 'kaptDebugUnitTestKotlin' }.configureEach {
+    mustRunAfter(tasks.matching { it.name == 'kaptDebugKotlin' })
+}
+tasks.matching { it.name == 'kaptReleaseKotlin' }.configureEach {
+    mustRunAfter(tasks.matching {
+        it.name == 'kaptDebugKotlin' || it.name == 'kaptDebugUnitTestKotlin'
+    })
+}
+tasks.matching { it.name == 'kaptReleaseUnitTestKotlin' }.configureEach {
+    mustRunAfter(tasks.matching {
+        it.name == 'kaptDebugKotlin' || it.name == 'kaptDebugUnitTestKotlin' || it.name == 'kaptReleaseKotlin'
+    })
+}
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch (Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied.")
+}

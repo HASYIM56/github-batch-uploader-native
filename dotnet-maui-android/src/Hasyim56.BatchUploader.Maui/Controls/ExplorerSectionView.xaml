@@ -1,0 +1,436 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView
+    x:Class="Hasyim56.BatchUploader.Maui.Controls.ExplorerSectionView"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:Hasyim56.BatchUploader.Maui.Controls"
+    xmlns:models="clr-namespace:Hasyim56.BatchUploader.Maui.Core.Models;assembly=Hasyim56.BatchUploader.Maui.Core"
+    xmlns:vm="clr-namespace:Hasyim56.BatchUploader.Maui.Core.ViewModels;assembly=Hasyim56.BatchUploader.Maui.Core"
+    x:DataType="vm:ExplorerViewModel">
+
+    <VerticalStackLayout Spacing="16">
+
+        <!-- 1. Login View (when not authenticated) -->
+        <Border
+            Style="{StaticResource SurfaceCardBorder}"
+            IsVisible="{Binding IsAuthenticated, Converter={StaticResource InverseBoolConverter}}">
+            <VerticalStackLayout Spacing="14">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                    <GraphicsView x:Name="ExplorerPrismCanvas" WidthRequest="44" HeightRequest="44" VerticalOptions="Center" />
+                    <VerticalStackLayout Grid.Column="1" Spacing="2">
+                        <Label Text="GITHUB EXPLORER" Style="{StaticResource EyebrowLabel}" />
+                        <Label Text="Eksplorasi Repository &amp; Kode" Style="{StaticResource SectionHeadingLabel}" FontSize="19" />
+                    </VerticalStackLayout>
+                </Grid>
+
+                <Label
+                    Text="Hubungkan Personal Access Token untuk menelusuri repository, tree kode, commit, issue, dan pull request tanpa meninggalkan aplikasi."
+                    Style="{StaticResource MutedCaptionLabel}" />
+
+                <Button
+                    Text="Gunakan PAT Workspace Tersimpan →"
+                    Style="{StaticResource PrimaryActionButton}"
+                    IsVisible="{Binding HasWorkspaceToken}"
+                    Command="{Binding QuickUseWorkspacePatCommand}" />
+
+                <Border Style="{StaticResource InputWrapperBorder}">
+                    <Entry
+                        Text="{Binding PatLoginInput}"
+                        Placeholder="Atau masukkan PAT GitHub baru (ghp_...)"
+                        IsPassword="True" />
+                </Border>
+
+                <Button
+                    Text="Masuk ke GitHub Explorer"
+                    Style="{StaticResource SecondaryActionButton}"
+                    Command="{Binding LoginWithPatCommand}" />
+
+                <HorizontalStackLayout Spacing="10" IsVisible="{Binding IsLoading}">
+                    <ActivityIndicator IsRunning="{Binding IsLoading}" Color="{DynamicResource AppAccentColor}" WidthRequest="18" HeightRequest="18" />
+                    <Label Text="{Binding ReposLoadingStatus}" Style="{StaticResource MonoCodeLabel}" FontSize="11" TextColor="{DynamicResource AppAccentColor}" VerticalOptions="Center" />
+                </HorizontalStackLayout>
+
+                <Border
+                    IsVisible="{Binding HasError}"
+                    BackgroundColor="{DynamicResource AppSurfaceElevatedColor}"
+                    Stroke="{DynamicResource AppErrBrush}"
+                    StrokeThickness="1"
+                    Padding="10,8">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Label Text="{Binding ErrorMessage}" Style="{StaticResource MutedCaptionLabel}" FontSize="11" TextColor="{DynamicResource AppErrColor}" VerticalOptions="Center" />
+                        <Button Grid.Column="1" Text="Coba Lagi" Style="{StaticResource GhostCompactButton}" Command="{Binding RefreshCommand}" />
+                    </Grid>
+                </Border>
+            </VerticalStackLayout>
+        </Border>
+
+        <!-- 2. Authenticated Explorer Shell -->
+        <VerticalStackLayout Spacing="14" IsVisible="{Binding IsAuthenticated}">
+
+            <!-- Explorer Header & Sub-Route Tabs -->
+            <Border Style="{StaticResource SurfaceCardBorder}" Padding="12">
+                <VerticalStackLayout Spacing="10">
+                    <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6">
+                        <VerticalStackLayout Spacing="1">
+                            <Label Text="{Binding CurrentUser.Login, StringFormat='@{0}'}" Style="{StaticResource BodyBoldLabel}" />
+                            <Label Text="GitHub Explorer" Style="{StaticResource MonoCodeLabel}" FontSize="10" TextColor="{DynamicResource AppMutedColor}" />
+                        </VerticalStackLayout>
+                        <Button Grid.Column="1" Text="Refresh" Style="{StaticResource GhostCompactButton}" Command="{Binding RefreshCommand}" />
+                        <Button Grid.Column="2" Text="+ Repo" Style="{StaticResource GhostCompactButton}" Command="{Binding OpenCreateRepoModalCommand}" />
+                        <Button Grid.Column="3" Text="Keluar" Style="{StaticResource GhostCompactButton}" Command="{Binding LogoutCommand}" />
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="6">
+                        <Button
+                            Text="Dashboard"
+                            MinimumHeightRequest="40"
+                            FontFamily="{DynamicResource AppMonoFont}"
+                            FontSize="11"
+                            CornerRadius="{DynamicResource AppButtonCornerRadiusInt}"
+                            BackgroundColor="{Binding IsDashboardRoute, Converter={StaticResource BoolToActiveAccentConverter}}"
+                            TextColor="{Binding IsDashboardRoute, Converter={StaticResource BoolToActiveTextColorConverter}}"
+                            Command="{Binding SetRouteCommand}"
+                            CommandParameter="dashboard" />
+                        <Button
+                            Grid.Column="1"
+                            Text="Repos"
+                            MinimumHeightRequest="40"
+                            FontFamily="{DynamicResource AppMonoFont}"
+                            FontSize="11"
+                            CornerRadius="{DynamicResource AppButtonCornerRadiusInt}"
+                            BackgroundColor="{Binding IsReposRoute, Converter={StaticResource BoolToActiveAccentConverter}}"
+                            TextColor="{Binding IsReposRoute, Converter={StaticResource BoolToActiveTextColorConverter}}"
+                            Command="{Binding SetRouteCommand}"
+                            CommandParameter="repos" />
+                        <Button
+                            Grid.Column="2"
+                            Text="Profil"
+                            MinimumHeightRequest="40"
+                            FontFamily="{DynamicResource AppMonoFont}"
+                            FontSize="11"
+                            CornerRadius="{DynamicResource AppButtonCornerRadiusInt}"
+                            BackgroundColor="{Binding IsProfileRoute, Converter={StaticResource BoolToActiveAccentConverter}}"
+                            TextColor="{Binding IsProfileRoute, Converter={StaticResource BoolToActiveTextColorConverter}}"
+                            Command="{Binding SetRouteCommand}"
+                            CommandParameter="profile" />
+                    </Grid>
+
+                    <HorizontalStackLayout Spacing="8" IsVisible="{Binding IsLoading}">
+                        <ActivityIndicator IsRunning="{Binding IsLoading}" Color="{DynamicResource AppAccentColor}" WidthRequest="16" HeightRequest="16" />
+                        <Label Text="{Binding ReposLoadingStatus}" Style="{StaticResource MonoCodeLabel}" FontSize="10" TextColor="{DynamicResource AppAccentColor}" VerticalOptions="Center" IsVisible="{Binding ReposLoadingStatus, Converter={StaticResource StringNotEmptyConverter}}" />
+                    </HorizontalStackLayout>
+
+                    <Border
+                        IsVisible="{Binding HasError}"
+                        BackgroundColor="{DynamicResource AppSurfaceElevatedColor}"
+                        Stroke="{DynamicResource AppErrBrush}"
+                        StrokeThickness="1"
+                        Padding="10,8">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Label Text="{Binding ErrorMessage}" Style="{StaticResource MutedCaptionLabel}" FontSize="11" TextColor="{DynamicResource AppErrColor}" VerticalOptions="Center" />
+                            <Button Grid.Column="1" Text="Muat Ulang" Style="{StaticResource GhostCompactButton}" Command="{Binding RefreshCommand}" />
+                        </Grid>
+                    </Border>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Sub-Route: Dashboard -->
+            <VerticalStackLayout Spacing="14" IsVisible="{Binding IsDashboardRoute}">
+                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="10">
+                    <Border Style="{StaticResource SurfaceCardBorder}" Padding="12">
+                        <VerticalStackLayout><Label Text="TOTAL REPO" Style="{StaticResource EyebrowLabel}" FontSize="9" /><Label Text="{Binding TotalReposCount}" Style="{StaticResource DisplayHeadingLabel}" FontSize="22" /></VerticalStackLayout>
+                    </Border>
+                    <Border Grid.Column="1" Style="{StaticResource SurfaceCardBorder}" Padding="12">
+                        <VerticalStackLayout><Label Text="TOTAL STARS" Style="{StaticResource EyebrowLabel}" FontSize="9" /><Label Text="{Binding TotalStarsCount}" Style="{StaticResource DisplayHeadingLabel}" FontSize="22" TextColor="{DynamicResource AppAccentColor}" /></VerticalStackLayout>
+                    </Border>
+                    <Border Grid.Row="1" Style="{StaticResource SurfaceCardBorder}" Padding="12">
+                        <VerticalStackLayout><Label Text="PUBLIC / PRIVATE" Style="{StaticResource EyebrowLabel}" FontSize="9" /><Label Text="{Binding PublicReposCount, StringFormat='{0} pub'}" Style="{StaticResource SectionHeadingLabel}" /></VerticalStackLayout>
+                    </Border>
+                    <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource SurfaceCardBorder}" Padding="12">
+                        <VerticalStackLayout><Label Text="FORKS" Style="{StaticResource EyebrowLabel}" FontSize="9" /><Label Text="{Binding ForksCount}" Style="{StaticResource SectionHeadingLabel}" /></VerticalStackLayout>
+                    </Border>
+                </Grid>
+
+                <!-- Language Breakdown -->
+                <Border Style="{StaticResource SurfaceCardBorder}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="DISTRIBUSI BAHASA" Style="{StaticResource EyebrowLabel}" />
+                        <VerticalStackLayout Spacing="6" BindableLayout.ItemsSource="{Binding LanguageStats}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="models:LanguageStatItem">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                        <Ellipse WidthRequest="10" HeightRequest="10" Fill="{Binding ColorHex, Converter={StaticResource HexStringToBrushConverter}}" VerticalOptions="Center" />
+                                        <Label Grid.Column="1" Text="{Binding Language}" Style="{StaticResource BodyLabel}" FontSize="12" />
+                                        <Label Grid.Column="2" Text="{Binding Percent, StringFormat='{0:0.#}%'}" Style="{StaticResource MonoCodeLabel}" FontSize="11" />
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Recent Repos -->
+                <Border Style="{StaticResource SurfaceCardBorder}">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="REPOSITORY TERBARU" Style="{StaticResource EyebrowLabel}" />
+                        <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding RecentRepos}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="models:ExplorerRepo">
+                                    <Border Style="{StaticResource ElevatedCardBorder}">
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer
+                                                Command="{Binding Source={RelativeSource AncestorType={x:Type vm:ExplorerViewModel}}, Path=OpenRepoDetailCommand}"
+                                                CommandParameter="{Binding .}" />
+                                        </Border.GestureRecognizers>
+                                        <VerticalStackLayout Spacing="4">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <Label Text="{Binding FullName}" Style="{StaticResource BodyBoldLabel}" LineBreakMode="TailTruncation" />
+                                                <Label Grid.Column="1" Text="{Binding VisibilityTag}" Style="{StaticResource MonoCodeLabel}" FontSize="10" TextColor="{DynamicResource AppAccentColor}" />
+                                            </Grid>
+                                            <Label Text="{Binding Description}" Style="{StaticResource MutedCaptionLabel}" FontSize="11" MaxLines="2" IsVisible="{Binding Description, Converter={StaticResource StringNotEmptyConverter}}" />
+                                            <Label Text="{Binding StargazersCount, StringFormat='★ {0}'}" Style="{StaticResource MonoCodeLabel}" FontSize="11" />
+                                        </VerticalStackLayout>
+                                    </Border>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+
+            <!-- Sub-Route: Repos Explorer List & Pagination -->
+            <Border Style="{StaticResource SurfaceCardBorder}" IsVisible="{Binding IsReposRoute}">
+                <VerticalStackLayout Spacing="10">
+                    <Border Style="{StaticResource InputWrapperBorder}">
+                        <Entry Text="{Binding RepoSearchQuery}" Placeholder="Cari repository..." />
+                    </Border>
+
+                    <FlexLayout Wrap="Wrap" JustifyContent="Start">
+                        <Button Text="Semua" Style="{StaticResource GhostCompactButton}" Margin="0,0,6,6" Command="{Binding SetRepoVisibilityFilterCommand}" CommandParameter="all" />
+                        <Button Text="Public" Style="{StaticResource GhostCompactButton}" Margin="0,0,6,6" Command="{Binding SetRepoVisibilityFilterCommand}" CommandParameter="public" />
+                        <Button Text="Private" Style="{StaticResource GhostCompactButton}" Margin="0,0,6,6" Command="{Binding SetRepoVisibilityFilterCommand}" CommandParameter="private" />
+                        <Button Text="Urut: Update" Style="{StaticResource GhostCompactButton}" Margin="0,0,6,6" Command="{Binding SetRepoSortCommand}" CommandParameter="updated" />
+                        <Button Text="Urut: Stars" Style="{StaticResource GhostCompactButton}" Margin="0,0,6,6" Command="{Binding SetRepoSortCommand}" CommandParameter="stars" />
+                    </FlexLayout>
+
+                    <CollectionView
+                        ItemsSource="{Binding PagedRepos}"
+                        HeightRequest="380"
+                        SelectionMode="None"
+                        ItemSizingStrategy="MeasureFirstItem">
+                        <CollectionView.ItemsLayout>
+                            <LinearItemsLayout Orientation="Vertical" ItemSpacing="8" />
+                        </CollectionView.ItemsLayout>
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate x:DataType="models:ExplorerRepo">
+                                <Border Style="{StaticResource ElevatedCardBorder}">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer
+                                            Command="{Binding Source={RelativeSource AncestorType={x:Type vm:ExplorerViewModel}}, Path=OpenRepoDetailCommand}"
+                                            CommandParameter="{Binding .}" />
+                                    </Border.GestureRecognizers>
+                                    <VerticalStackLayout Spacing="4">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <Label Text="{Binding FullName}" Style="{StaticResource BodyBoldLabel}" LineBreakMode="TailTruncation" />
+                                            <Label Grid.Column="1" Text="{Binding VisibilityTag}" Style="{StaticResource MonoCodeLabel}" FontSize="10" TextColor="{DynamicResource AppAccentColor}" />
+                                        </Grid>
+                                        <Label Text="{Binding Description}" Style="{StaticResource MutedCaptionLabel}" FontSize="11" MaxLines="2" IsVisible="{Binding Description, Converter={StaticResource StringNotEmptyConverter}}" />
+                                        <Label Text="{Binding DefaultBranch, StringFormat='Branch: {0}'}" Style="{StaticResource MonoCodeLabel}" FontSize="10" TextColor="{DynamicResource AppMutedColor}" />
+                                    </VerticalStackLayout>
+                                </Border>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                        <Button Text="← Prev" Style="{StaticResource GhostCompactButton}" Command="{Binding PrevPageCommand}" />
+                        <Label Grid.Column="1" Text="{Binding PageIndicatorLabel}" Style="{StaticResource MonoCodeLabel}" HorizontalTextAlignment="Center" VerticalOptions="Center" />
+                        <Button Grid.Column="2" Text="Next →" Style="{StaticResource GhostCompactButton}" Command="{Binding NextPageCommand}" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Sub-Route: Repo Detail (Code / Commits / Issues / PRs + Upload Bridge) -->
+            <Border Style="{StaticResource SurfaceCardBorder}" IsVisible="{Binding IsRepoDetailRoute}">
+                <VerticalStackLayout Spacing="12">
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                        <VerticalStackLayout Spacing="1">
+                            <Label Text="{Binding SelectedRepo.FullName}" Style="{StaticResource SectionHeadingLabel}" FontSize="16" LineBreakMode="TailTruncation" />
+                            <Label Text="{Binding SelectedBranch, StringFormat='Branch: {0}'}" Style="{StaticResource MonoCodeLabel}" FontSize="11" TextColor="{DynamicResource AppAccentColor}" />
+                        </VerticalStackLayout>
+                        <Button Grid.Column="1" Text="{Binding StarCount, StringFormat='★ {0}'}" Style="{StaticResource GhostCompactButton}" Command="{Binding ToggleStarCommand}" />
+                        <Button Grid.Column="2" Text="Edit" Style="{StaticResource GhostCompactButton}" Command="{Binding OpenEditRepoModalCommand}" />
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                        <Button Text="Upload ke Repo Ini →" Style="{StaticResource PrimaryActionButton}" Command="{Binding SendToWorkspaceCommand}" />
+                        <Button Grid.Column="1" Text="Clone" Style="{StaticResource GhostCompactButton}" Command="{Binding CopyCloneUrlCommand}" />
+                        <Button Grid.Column="2" Text="Kembali" Style="{StaticResource GhostCompactButton}" Command="{Binding SetRouteCommand}" CommandParameter="repos" />
+                    </Grid>
+
+                    <!-- Detail Tabs -->
+                    <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="6">
+                        <Button Text="Code" Style="{StaticResource GhostCompactButton}" Command="{Binding SetDetailTabCommand}" CommandParameter="code" />
+                        <Button Grid.Column="1" Text="Commits" Style="{StaticResource GhostCompactButton}" Command="{Binding SetDetailTabCommand}" CommandParameter="commits" />
+                        <Button Grid.Column="2" Text="Issues" Style="{StaticResource GhostCompactButton}" Command="{Binding SetDetailTabCommand}" CommandParameter="issues" />
+                        <Button Grid.Column="3" Text="PRs" Style="{StaticResource GhostCompactButton}" Command="{Binding SetDetailTabCommand}" CommandParameter="pulls" />
+                    </Grid>
+
+                    <!-- Code Tab -->
+                    <VerticalStackLayout Spacing="8" IsVisible="{Binding IsCodeTab}">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                            <Button Text="root/" Style="{StaticResource GhostCompactButton}" Command="{Binding NavigateBreadcrumbCommand}" CommandParameter="" />
+                            <Label Grid.Column="1" Text="{Binding TreeLoadingNote}" Style="{StaticResource MonoCodeLabel}" FontSize="10" TextColor="{DynamicResource AppMutedColor}" VerticalOptions="Center" />
+                        </Grid>
+
+                        <CollectionView
+                            ItemsSource="{Binding CurrentDirectoryItems}"
+                            HeightRequest="320"
+                            SelectionMode="None"
+                            ItemSizingStrategy="MeasureFirstItem">
+                            <CollectionView.ItemsLayout>
+                                <LinearItemsLayout Orientation="Vertical" ItemSpacing="4" />
+                            </CollectionView.ItemsLayout>
+                            <CollectionView.ItemTemplate>
+                                <DataTemplate x:DataType="models:ExplorerContentItem">
+                                    <Border Style="{StaticResource ElevatedCardBorder}" Padding="10,7">
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer
+                                                Command="{Binding Source={RelativeSource AncestorType={x:Type vm:ExplorerViewModel}}, Path=NavigateFolderCommand}"
+                                                CommandParameter="{Binding .}" />
+                                        </Border.GestureRecognizers>
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <Label Text="{Binding Name}" Style="{StaticResource MonoCodeLabel}" FontSize="12" />
+                                            <Label Grid.Column="1" Text="{Binding Type}" Style="{StaticResource MonoCodeLabel}" FontSize="10" TextColor="{DynamicResource AppMutedColor}" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </CollectionView.ItemTemplate>
+                        </CollectionView>
+
+                        <!-- Native Code / Markdown File Viewer -->
+                        <Border Style="{StaticResource ElevatedCardBorder}" IsVisible="{Binding HasSelectedFile}">
+                            <VerticalStackLayout Spacing="8">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <Label Text="{Binding SelectedFile.Path}" Style="{StaticResource MonoCodeLabel}" TextColor="{DynamicResource AppAccentColor}" />
+                                    <Button Grid.Column="1" Text="Tutup" Style="{StaticResource GhostCompactButton}" Command="{Binding CloseFileViewerCommand}" />
+                                </Grid>
+                                <ScrollView MaximumHeightRequest="380">
+                                    <controls:ExplorerMarkdownView
+                                        IsMarkdown="{Binding IsMarkdownFile}"
+                                        RawContent="{Binding DecodedFileContent}"
+                                        FileName="{Binding SelectedFile.Name}" />
+                                </ScrollView>
+                            </VerticalStackLayout>
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <!-- Commits Tab -->
+                    <CollectionView
+                        ItemsSource="{Binding Commits}"
+                        HeightRequest="340"
+                        IsVisible="{Binding IsCommitsTab}"
+                        SelectionMode="None"
+                        ItemSizingStrategy="MeasureFirstItem">
+                        <CollectionView.ItemsLayout>
+                            <LinearItemsLayout Orientation="Vertical" ItemSpacing="6" />
+                        </CollectionView.ItemsLayout>
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate x:DataType="models:ExplorerCommit">
+                                <Border Style="{StaticResource ElevatedCardBorder}">
+                                    <VerticalStackLayout Spacing="3">
+                                        <Label Text="{Binding Message}" Style="{StaticResource BodyBoldLabel}" FontSize="13" MaxLines="2" />
+                                        <Label Text="{Binding ShortSha, StringFormat='{0} · '}" Style="{StaticResource MonoCodeLabel}" FontSize="10" TextColor="{DynamicResource AppAccentColor}" />
+                                    </VerticalStackLayout>
+                                </Border>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+
+                    <!-- Issues Tab -->
+                    <VerticalStackLayout Spacing="8" IsVisible="{Binding IsIssuesTab}">
+                        <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="6">
+                            <Button Text="Open" Style="{StaticResource GhostCompactButton}" Command="{Binding SetIssueStateFilterCommand}" CommandParameter="open" />
+                            <Button Grid.Column="1" Text="Closed" Style="{StaticResource GhostCompactButton}" Command="{Binding SetIssueStateFilterCommand}" CommandParameter="closed" />
+                            <Button Grid.Column="2" Text="+ Buat Issue" HorizontalOptions="End" Style="{StaticResource PrimaryActionButton}" MinimumHeightRequest="38" Command="{Binding OpenCreateIssueModalCommand}" />
+                        </Grid>
+                        <CollectionView
+                            ItemsSource="{Binding Issues}"
+                            HeightRequest="320"
+                            SelectionMode="None"
+                            ItemSizingStrategy="MeasureFirstItem">
+                            <CollectionView.ItemsLayout>
+                                <LinearItemsLayout Orientation="Vertical" ItemSpacing="6" />
+                            </CollectionView.ItemsLayout>
+                            <CollectionView.ItemTemplate>
+                                <DataTemplate x:DataType="models:ExplorerIssue">
+                                    <Border Style="{StaticResource ElevatedCardBorder}">
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer
+                                                Command="{Binding Source={RelativeSource AncestorType={x:Type vm:ExplorerViewModel}}, Path=InspectIssueCommand}"
+                                                CommandParameter="{Binding .}" />
+                                        </Border.GestureRecognizers>
+                                        <Label Text="{Binding Title}" Style="{StaticResource BodyBoldLabel}" FontSize="13" />
+                                    </Border>
+                                </DataTemplate>
+                            </CollectionView.ItemTemplate>
+                        </CollectionView>
+                    </VerticalStackLayout>
+
+                    <!-- Pull Requests Tab -->
+                    <VerticalStackLayout Spacing="8" IsVisible="{Binding IsPullsTab}">
+                        <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="6">
+                            <Button Text="Open PR" Style="{StaticResource GhostCompactButton}" Command="{Binding SetPullStateFilterCommand}" CommandParameter="open" />
+                            <Button Grid.Column="1" Text="Closed PR" Style="{StaticResource GhostCompactButton}" Command="{Binding SetPullStateFilterCommand}" CommandParameter="closed" />
+                        </Grid>
+                        <CollectionView
+                            ItemsSource="{Binding Pulls}"
+                            HeightRequest="320"
+                            SelectionMode="None"
+                            ItemSizingStrategy="MeasureFirstItem">
+                            <CollectionView.ItemsLayout>
+                                <LinearItemsLayout Orientation="Vertical" ItemSpacing="6" />
+                            </CollectionView.ItemsLayout>
+                            <CollectionView.ItemTemplate>
+                                <DataTemplate x:DataType="models:ExplorerPull">
+                                    <Border Style="{StaticResource ElevatedCardBorder}">
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer
+                                                Command="{Binding Source={RelativeSource AncestorType={x:Type vm:ExplorerViewModel}}, Path=InspectPullCommand}"
+                                                CommandParameter="{Binding .}" />
+                                        </Border.GestureRecognizers>
+                                        <VerticalStackLayout Spacing="2">
+                                            <Label Text="{Binding Title}" Style="{StaticResource BodyBoldLabel}" FontSize="13" />
+                                            <Label Text="{Binding BranchSummary}" Style="{StaticResource MonoCodeLabel}" FontSize="10" TextColor="{DynamicResource AppAccentColor}" />
+                                        </VerticalStackLayout>
+                                    </Border>
+                                </DataTemplate>
+                            </CollectionView.ItemTemplate>
+                        </CollectionView>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Sub-Route: Profile & API Scopes -->
+            <Border Style="{StaticResource SurfaceCardBorder}" IsVisible="{Binding IsProfileRoute}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="PROFIL &amp; KUOTA API" Style="{StaticResource EyebrowLabel}" />
+                    <Label Text="{Binding CurrentUser.Name}" Style="{StaticResource SectionHeadingLabel}" FontSize="18" />
+                    <Label Text="{Binding CurrentUser.Login, StringFormat='@{0}'}" Style="{StaticResource MonoCodeLabel}" TextColor="{DynamicResource AppAccentColor}" />
+                    <Label Text="{Binding CurrentUser.Bio}" Style="{StaticResource MutedCaptionLabel}" IsVisible="{Binding CurrentUser.Bio, Converter={StaticResource StringNotEmptyConverter}}" />
+                    <Label Text="{Binding LatestRateLimit.ShortLabel, StringFormat='Rate Limit GitHub: {0}'}" Style="{StaticResource MonoCodeLabel}" />
+                    <Label Text="OAuth / PAT Scopes:" Style="{StaticResource EyebrowLabel}" FontSize="10" />
+                    <FlexLayout Wrap="Wrap" BindableLayout.ItemsSource="{Binding OAuthScopes}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <Border Padding="8,4" Margin="0,0,6,6" BackgroundColor="{DynamicResource AppSurfaceElevatedColor}" Stroke="{DynamicResource AppLineBrush}" StrokeThickness="1">
+                                    <Label Text="{Binding .}" Style="{StaticResource MonoCodeLabel}" FontSize="10" />
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </FlexLayout>
+                </VerticalStackLayout>
+            </Border>
+        </VerticalStackLayout>
+    </VerticalStackLayout>
+</ContentView>

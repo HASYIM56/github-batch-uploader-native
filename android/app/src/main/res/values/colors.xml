@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="colorPrimary">#000000</color>
+    <color name="colorPrimaryDark">#000000</color>
+    <color name="colorAccent">#FFB000</color>
+    <color name="ic_launcher_background">#FFFFFF</color>
+    <color name="ic_notification_color">#FFB000</color>
+
+    <!-- Splash Screen Palette (Light Mode Default; overridden in values-night/) -->
+    <color name="splash_bg">#F4F4F2</color>
+    <color name="splash_text_primary">#000000</color>
+    <color name="splash_text_secondary">#525252</color>
+    <color name="splash_plate_bg">#FFFFFF</color>
+    <color name="splash_border">#000000</color>
+    <color name="splash_shadow">#000000</color>
+    <color name="splash_track_bg">#E2E2DF</color>
+    <color name="splash_accent">#000000</color>
+</resources>

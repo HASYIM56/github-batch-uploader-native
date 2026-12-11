@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Splash Screen Palette (Dark Mode Override) -->
+    <color name="splash_bg">#000000</color>
+    <color name="splash_text_primary">#F4F4F2</color>
+    <color name="splash_text_secondary">#9A9A96</color>
+    <color name="splash_plate_bg">#FFFFFF</color>
+    <color name="splash_border">#FFB000</color>
+    <color name="splash_shadow">#FFB000</color>
+    <color name="splash_track_bg">#141414</color>
+    <color name="splash_accent">#FFB000</color>
+</resources>

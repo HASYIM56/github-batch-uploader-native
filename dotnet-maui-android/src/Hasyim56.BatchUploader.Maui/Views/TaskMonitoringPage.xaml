@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:Hasyim56.BatchUploader.Maui.Core.ViewModels;assembly=Hasyim56.BatchUploader.Maui.Core"
+    xmlns:models="clr-namespace:Hasyim56.BatchUploader.Maui.Core.Models;assembly=Hasyim56.BatchUploader.Maui.Core"
+    xmlns:controls="clr-namespace:Hasyim56.BatchUploader.Maui.Controls"
+    x:Class="Hasyim56.BatchUploader.Maui.Views.TaskMonitoringPage"
+    x:DataType="vm:TaskMonitoringViewModel"
+    Title="{Binding Title}">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="16" Spacing="16">
+
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <controls:MetricTileView Grid.Column="0" LabelText="Task Aktif" ValueText="{Binding ActiveCount}" />
+                <controls:MetricTileView Grid.Column="1" LabelText="Total Tercatat" ValueText="{Binding TotalTrackedCount}" />
+            </Grid>
+
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Button Grid.Column="0" Text="Muat Ulang" Style="{StaticResource SecondaryActionButton}" Command="{Binding RefreshCommand}" />
+                <Button Grid.Column="1" Text="Bersihkan Selesai" Style="{StaticResource SecondaryActionButton}" Command="{Binding ClearFinishedCommand}" />
+            </Grid>
+
+            <controls:StateFeedbackView
+                IsLoading="{Binding IsLoading}"
+                HasError="{Binding HasError}"
+                ErrorMessage="{Binding ErrorMessage}"
+                IsEmpty="{Binding IsEmpty}"
+                EmptyMessage="{Binding EmptyMessage}"
+                EmptyIllustration="empty_queue_illustration.png" />
+
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Tasks}" Spacing="10">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="models:TaskTelemetrySnapshot">
+                        <Border Style="{StaticResource SurfaceCardBorder}">
+                            <VerticalStackLayout Spacing="8">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <VerticalStackLayout Grid.Column="0" Spacing="2">
+                                        <Label Text="{Binding WorkflowName}" Style="{StaticResource SectionHeadingLabel}" FontSize="16" />
+                                        <Label Text="{Binding RepositorySlug}" Style="{StaticResource MonoCodeLabel}" />
+                                    </VerticalStackLayout>
+                                    <controls:StatusBadgeView
+                                        Grid.Column="1"
+                                        StatusText="{Binding Status}"
+                                        BadgeColor="{Binding Status, Converter={StaticResource StatusToBrushConverter}}" />
+                                </Grid>
+
+                                <ProgressBar Progress="{Binding NormalizedProgress}" />
+                                <Label Text="{Binding CurrentPhase}" Style="{StaticResource BodyLabel}" />
+                                <Label Text="{Binding CompletedFiles, StringFormat='File: {0}'}" Style="{StaticResource MutedCaptionLabel}" />
+
+                                <Label
+                                    Text="{Binding ErrorMessage}"
+                                    IsVisible="{Binding ErrorMessage, Converter={StaticResource StringNotEmptyConverter}}"
+                                    Style="{StaticResource MutedCaptionLabel}"
+                                    TextColor="{DynamicResource AppErrColor}" />
+
+                                <Button
+                                    Text="Batalkan Task"
+                                    IsVisible="{Binding IsActive}"
+                                    Style="{StaticResource DangerActionButton}"
+                                    Command="{Binding Source={RelativeSource AncestorType={x:Type vm:TaskMonitoringViewModel}}, Path=CancelTaskCommand}"
+                                    CommandParameter="{Binding .}" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

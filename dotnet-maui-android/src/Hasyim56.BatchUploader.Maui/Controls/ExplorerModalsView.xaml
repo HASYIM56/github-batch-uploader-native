@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView
+    x:Class="Hasyim56.BatchUploader.Maui.Controls.ExplorerModalsView"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:Hasyim56.BatchUploader.Maui.Core.ViewModels;assembly=Hasyim56.BatchUploader.Maui.Core"
+    x:DataType="vm:ExplorerViewModel"
+    IsVisible="{Binding IsAnyModalOpen}">
+
+    <Grid BackgroundColor="#D9050706" Padding="14,24">
+        <Border
+            VerticalOptions="Center"
+            HorizontalOptions="Center"
+            MaximumWidthRequest="540"
+            Style="{StaticResource SurfaceCardBorder}">
+
+            <VerticalStackLayout Spacing="12">
+                <!-- Create Repo Modal -->
+                <VerticalStackLayout Spacing="10" IsVisible="{Binding IsCreateRepoModal}">
+                    <Label Text="CREATE REPOSITORY" Style="{StaticResource EyebrowLabel}" />
+                    <Label Text="Buat Repository Baru" Style="{StaticResource SectionHeadingLabel}" />
+                    <Border Style="{StaticResource InputWrapperBorder}"><Entry Text="{Binding ModalRepoName}" Placeholder="nama-repository" /></Border>
+                    <Border Style="{StaticResource InputWrapperBorder}"><Entry Text="{Binding ModalRepoDescription}" Placeholder="Deskripsi (opsional)" /></Border>
+                    <Grid ColumnDefinitions="*,Auto"><Label Text="Private Repository" Style="{StaticResource BodyLabel}" VerticalOptions="Center" /><Switch Grid.Column="1" IsToggled="{Binding ModalRepoPrivate}" /></Grid>
+                    <Grid ColumnDefinitions="*,Auto"><Label Text="Auto-init README" Style="{StaticResource BodyLabel}" VerticalOptions="Center" /><Switch Grid.Column="1" IsToggled="{Binding ModalRepoAutoInit}" /></Grid>
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Text="Batal" Style="{StaticResource SecondaryActionButton}" Command="{Binding CloseModalCommand}" />
+                        <Button Grid.Column="1" Text="Buat Repository" Style="{StaticResource PrimaryActionButton}" Command="{Binding SubmitCreateRepoCommand}" />
+                    </Grid>
+                </VerticalStackLayout>
+
+                <!-- Edit Repo Modal -->
+                <VerticalStackLayout Spacing="10" IsVisible="{Binding IsEditRepoModal}">
+                    <Label Text="EDIT REPOSITORY" Style="{StaticResource EyebrowLabel}" />
+                    <Label Text="{Binding ModalRepoName}" Style="{StaticResource SectionHeadingLabel}" />
+                    <Border Style="{StaticResource InputWrapperBorder}"><Entry Text="{Binding ModalRepoDescription}" Placeholder="Deskripsi repository" /></Border>
+                    <Grid ColumnDefinitions="*,Auto"><Label Text="Private Repository" Style="{StaticResource BodyLabel}" VerticalOptions="Center" /><Switch Grid.Column="1" IsToggled="{Binding ModalRepoPrivate}" /></Grid>
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Text="Batal" Style="{StaticResource SecondaryActionButton}" Command="{Binding CloseModalCommand}" />
+                        <Button Grid.Column="1" Text="Simpan" Style="{StaticResource PrimaryActionButton}" Command="{Binding SubmitEditRepoCommand}" />
+                    </Grid>
+                </VerticalStackLayout>
+
+                <!-- Create Issue Modal -->
+                <VerticalStackLayout Spacing="10" IsVisible="{Binding IsCreateIssueModal}">
+                    <Label Text="NEW ISSUE" Style="{StaticResource EyebrowLabel}" />
+                    <Label Text="Buat Issue Baru" Style="{StaticResource SectionHeadingLabel}" />
+                    <Border Style="{StaticResource InputWrapperBorder}"><Entry Text="{Binding ModalIssueTitle}" Placeholder="Judul issue" /></Border>
+                    <Border Style="{StaticResource InputWrapperBorder}"><Editor Text="{Binding ModalIssueBody}" Placeholder="Detail deskripsi issue..." HeightRequest="110" /></Border>
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Text="Batal" Style="{StaticResource SecondaryActionButton}" Command="{Binding CloseModalCommand}" />
+                        <Button Grid.Column="1" Text="Kirim Issue" Style="{StaticResource PrimaryActionButton}" Command="{Binding SubmitCreateIssueCommand}" />
+                    </Grid>
+                </VerticalStackLayout>
+
+                <!-- Issue Detail Modal -->
+                <VerticalStackLayout Spacing="10" IsVisible="{Binding IsIssueDetailModal}">
+                    <Label Text="{Binding InspectedIssue.Number, StringFormat='ISSUE #{0}'}" Style="{StaticResource EyebrowLabel}" />
+                    <Label Text="{Binding InspectedIssue.Title}" Style="{StaticResource SectionHeadingLabel}" />
+                    <ScrollView MaximumHeightRequest="260">
+                        <Label Text="{Binding InspectedIssue.Body}" Style="{StaticResource BodyLabel}" />
+                    </ScrollView>
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Text="Tutup" Style="{StaticResource SecondaryActionButton}" Command="{Binding CloseModalCommand}" />
+                        <Button Grid.Column="1" Text="Buka di GitHub ↗" Style="{StaticResource PrimaryActionButton}" Command="{Binding OpenExternalRepoUrlCommand}" CommandParameter="{Binding InspectedIssue.HtmlUrl}" />
+                    </Grid>
+                </VerticalStackLayout>
+
+                <!-- PR Detail Modal -->
+                <VerticalStackLayout Spacing="10" IsVisible="{Binding IsPrDetailModal}">
+                    <Label Text="{Binding InspectedPull.Number, StringFormat='PULL REQUEST #{0}'}" Style="{StaticResource EyebrowLabel}" />
+                    <Label Text="{Binding InspectedPull.Title}" Style="{StaticResource SectionHeadingLabel}" />
+                    <Label Text="{Binding InspectedPull.BranchSummary}" Style="{StaticResource MonoCodeLabel}" TextColor="{DynamicResource AppAccentColor}" />
+                    <ScrollView MaximumHeightRequest="240">
+                        <Label Text="{Binding InspectedPull.Body}" Style="{StaticResource BodyLabel}" />
+                    </ScrollView>
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Text="Tutup" Style="{StaticResource SecondaryActionButton}" Command="{Binding CloseModalCommand}" />
+                        <Button Grid.Column="1" Text="Buka di GitHub ↗" Style="{StaticResource PrimaryActionButton}" Command="{Binding OpenExternalRepoUrlCommand}" CommandParameter="{Binding InspectedPull.HtmlUrl}" />
+                    </Grid>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </Border>
+    </Grid>
+</ContentView>

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Application
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:converters="clr-namespace:Hasyim56.BatchUploader.Maui.Converters"
+    x:Class="Hasyim56.BatchUploader.Maui.App">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Resources/Styles/Colors.xaml" />
+                <ResourceDictionary Source="Resources/Styles/Styles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <converters:BoolToInverseBoolConverter x:Key="InverseBoolConverter" />
+            <converters:StringNotEmptyToBoolConverter x:Key="StringNotEmptyConverter" />
+            <converters:ObjectNotNullToBoolConverter x:Key="ObjectNotNullConverter" />
+            <converters:IntGreaterThanZeroConverter x:Key="IntGreaterThanZeroConverter" />
+            <converters:StringEqualsConverter x:Key="StringEqualsConverter" />
+            <converters:BytesToReadableSizeConverter x:Key="BytesToReadableSizeConverter" />
+            <converters:PercentToProgressConverter x:Key="PercentToProgressConverter" />
+            <converters:StatusToBrushConverter x:Key="StatusToBrushConverter" />
+            <converters:ActivityLevelToColorConverter x:Key="ActivityLevelToColorConverter" />
+            <converters:BoolToActiveAccentConverter x:Key="BoolToActiveAccentConverter" />
+            <converters:BoolToActiveTextColorConverter x:Key="BoolToActiveTextColorConverter" />
+            <converters:HexStringToColorConverter x:Key="HexStringToColorConverter" />
+            <converters:HexStringToBrushConverter x:Key="HexStringToBrushConverter" />
+            <converters:ActivityLevelToBrushConverter x:Key="ActivityLevelToBrushConverter" />
+            <converters:BoolToConnectionBrushConverter x:Key="BoolToConnectionBrushConverter" />
+            <converters:DoubleToCornerRadiusConverter x:Key="DoubleToCornerRadiusConverter" />
+            <converters:DepthToMarginConverter x:Key="DepthToMarginConverter" />
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

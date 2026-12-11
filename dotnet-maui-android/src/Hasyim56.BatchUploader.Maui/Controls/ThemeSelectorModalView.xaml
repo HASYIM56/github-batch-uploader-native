@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView
+    x:Class="Hasyim56.BatchUploader.Maui.Controls.ThemeSelectorModalView"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:models="clr-namespace:Hasyim56.BatchUploader.Maui.Core.Models;assembly=Hasyim56.BatchUploader.Maui.Core"
+    xmlns:vm="clr-namespace:Hasyim56.BatchUploader.Maui.Core.ViewModels;assembly=Hasyim56.BatchUploader.Maui.Core"
+    x:DataType="vm:ThemeSelectorViewModel"
+    IsVisible="{Binding IsOpen}">
+
+    <Grid BackgroundColor="#D9050706" Padding="14,24">
+        <Border
+            VerticalOptions="Center"
+            HorizontalOptions="Center"
+            MaximumWidthRequest="600"
+            Style="{StaticResource SurfaceCardBorder}">
+            <Grid RowDefinitions="Auto,*,Auto" RowSpacing="14">
+
+                <!-- Modal Header -->
+                <Grid ColumnDefinitions="*,Auto">
+                    <VerticalStackLayout Spacing="2">
+                        <Label Text="SYSTEM THEME GALLERY" Style="{StaticResource EyebrowLabel}" />
+                        <Label Text="Pilih Tema &amp; Efek Visual" Style="{StaticResource SectionHeadingLabel}" FontSize="19" />
+                    </VerticalStackLayout>
+                    <Button
+                        Grid.Column="1"
+                        Text="Batal ×"
+                        Style="{StaticResource GhostCompactButton}"
+                        Command="{Binding CancelCommand}" />
+                </Grid>
+
+                <!-- 5 Theme Cards + Visual Options -->
+                <ScrollView Grid.Row="1" MaximumHeightRequest="480">
+                    <VerticalStackLayout Spacing="14">
+                        <FlexLayout
+                            Wrap="Wrap"
+                            JustifyContent="SpaceBetween"
+                            AlignItems="Stretch"
+                            BindableLayout.ItemsSource="{Binding AvailableThemes}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="models:ThemeDefinition">
+                                    <Border
+                                        WidthRequest="260"
+                                        Margin="0,0,0,10"
+                                        Padding="14"
+                                        BackgroundColor="{Binding Palette.Bg, Converter={StaticResource HexStringToColorConverter}}"
+                                        Stroke="{Binding Palette.Border, Converter={StaticResource HexStringToBrushConverter}}"
+                                        StrokeThickness="1">
+                                        <Border.StrokeShape>
+                                            <RoundRectangle CornerRadius="{Binding CardCornerRadius, Converter={StaticResource DoubleToCornerRadiusConverter}}" />
+                                        </Border.StrokeShape>
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer
+                                                Command="{Binding Source={RelativeSource AncestorType={x:Type vm:ThemeSelectorViewModel}}, Path=StageThemeCommand}"
+                                                CommandParameter="{Binding WireId}" />
+                                        </Border.GestureRecognizers>
+
+                                        <VerticalStackLayout Spacing="8">
+                                            <!-- Mini UI Preview Strip (ThemePreviewMini port) -->
+                                            <Border
+                                                Padding="8"
+                                                BackgroundColor="{Binding Palette.Surface, Converter={StaticResource HexStringToColorConverter}}"
+                                                Stroke="{Binding Palette.SubtleLine, Converter={StaticResource HexStringToBrushConverter}}"
+                                                StrokeThickness="1">
+                                                <Border.StrokeShape>
+                                                    <RoundRectangle CornerRadius="{Binding InputCornerRadius, Converter={StaticResource DoubleToCornerRadiusConverter}}" />
+                                                </Border.StrokeShape>
+                                                <VerticalStackLayout Spacing="6">
+                                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                                                        <Border
+                                                            Padding="5,2"
+                                                            BackgroundColor="{Binding Palette.Accent, Converter={StaticResource HexStringToColorConverter}}"
+                                                            StrokeThickness="0">
+                                                            <Label
+                                                                Text="H56"
+                                                                FontSize="9"
+                                                                FontFamily="SpaceMonoBold"
+                                                                TextColor="{Binding Palette.AccentText, Converter={StaticResource HexStringToColorConverter}}" />
+                                                        </Border>
+                                                        <BoxView
+                                                            Grid.Column="1"
+                                                            HeightRequest="8"
+                                                            VerticalOptions="Center"
+                                                            Color="{Binding Palette.SurfaceElevated, Converter={StaticResource HexStringToColorConverter}}" />
+                                                        <Ellipse
+                                                            Grid.Column="2"
+                                                            WidthRequest="8"
+                                                            HeightRequest="8"
+                                                            Fill="{Binding Palette.Ok, Converter={StaticResource HexStringToBrushConverter}}" />
+                                                    </Grid>
+                                                    <BoxView
+                                                        HeightRequest="5"
+                                                        WidthRequest="140"
+                                                        HorizontalOptions="Start"
+                                                        Color="{Binding Palette.Accent, Converter={StaticResource HexStringToColorConverter}}" />
+                                                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4">
+                                                        <BoxView HeightRequest="14" Color="{Binding Palette.Bg, Converter={StaticResource HexStringToColorConverter}}" />
+                                                        <BoxView Grid.Column="1" HeightRequest="14" Color="{Binding Palette.SurfaceElevated, Converter={StaticResource HexStringToColorConverter}}" />
+                                                        <BoxView Grid.Column="2" HeightRequest="14" Color="{Binding Palette.Accent, Converter={StaticResource HexStringToColorConverter}}" />
+                                                    </Grid>
+                                                </VerticalStackLayout>
+                                            </Border>
+
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <Label
+                                                    Text="{Binding Name}"
+                                                    FontFamily="{Binding BodyBoldFontFamily}"
+                                                    FontSize="14"
+                                                    TextColor="{Binding Palette.Text, Converter={StaticResource HexStringToColorConverter}}" />
+                                                <Label
+                                                    Grid.Column="1"
+                                                    Text="{Binding Category}"
+                                                    FontFamily="SpaceMonoRegular"
+                                                    FontSize="10"
+                                                    TextColor="{Binding Palette.Accent, Converter={StaticResource HexStringToColorConverter}}" />
+                                            </Grid>
+                                            <Label
+                                                Text="{Binding Tagline}"
+                                                FontFamily="SpaceMonoRegular"
+                                                FontSize="11"
+                                                TextColor="{Binding Palette.Muted, Converter={StaticResource HexStringToColorConverter}}" />
+                                        </VerticalStackLayout>
+                                    </Border>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </FlexLayout>
+
+                        <!-- Visual Effects Options -->
+                        <Border Style="{StaticResource ElevatedCardBorder}" IsVisible="{Binding SupportsVisualEffects}">
+                            <VerticalStackLayout Spacing="10">
+                                <Label Text="EFEK VISUAL TEMA MODERN" Style="{StaticResource EyebrowLabel}" />
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <Label Text="Ambient Radial Glow Orbs" Style="{StaticResource BodyLabel}" VerticalOptions="Center" />
+                                    <Switch Grid.Column="1" IsToggled="{Binding GlowEnabled}" />
+                                </Grid>
+                                <VerticalStackLayout Spacing="2" IsVisible="{Binding GlowEnabled}">
+                                    <Label Text="{Binding GlowIntensity, StringFormat='Intensitas Glow: {0}%'}" Style="{StaticResource MutedCaptionLabel}" />
+                                    <Slider Minimum="0" Maximum="150" Value="{Binding GlowIntensity}" />
+                                </VerticalStackLayout>
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <Label Text="Obsidian Glass Surface" Style="{StaticResource BodyLabel}" VerticalOptions="Center" />
+                                    <Switch Grid.Column="1" IsToggled="{Binding GlassEnabled}" />
+                                </Grid>
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <Label Text="Kurangi Animasi (Reduced Motion)" Style="{StaticResource BodyLabel}" VerticalOptions="Center" />
+                                    <Switch Grid.Column="1" IsToggled="{Binding ReducedMotion}" />
+                                </Grid>
+                            </VerticalStackLayout>
+                        </Border>
+                    </VerticalStackLayout>
+                </ScrollView>
+
+                <!-- Footer Actions -->
+                <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="10">
+                    <Button
+                        Text="Batalkan"
+                        Style="{StaticResource SecondaryActionButton}"
+                        Command="{Binding CancelCommand}" />
+                    <Button
+                        Grid.Column="1"
+                        Text="Terapkan Tema"
+                        Style="{StaticResource PrimaryActionButton}"
+                        Command="{Binding ApplyCommand}" />
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+</ContentView>

@@ -1,0 +1,60 @@
+name: Octokit.NET C# Provider CI
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  dotnet-octokit-tests:
+    name: Build & Test C# Octokit.NET Provider (.NET 8)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore & Build C# Octokit.NET Solution
+        run: |
+          dotnet restore dotnet-octokit-provider/OctokitBatchUploader.sln
+          dotnet build dotnet-octokit-provider/OctokitBatchUploader.sln --configuration Release --no-restore
+
+      - name: Run C# Octokit.NET xUnit Tests
+        run: |
+          dotnet test dotnet-octokit-provider/OctokitBatchUploader.Tests/OctokitBatchUploader.Tests.csproj --configuration Release --no-build --verbosity normal
+
+      - name: Smoke Test C# Octokit.NET CLI Bridge
+        run: |
+          dotnet run --project dotnet-octokit-provider/OctokitBatchUploader.Cli/OctokitBatchUploader.Cli.csproj --configuration Release --no-build -- info
+
+  ts-provider-tests:
+    name: Test TypeScript Octokit.NET Upload Provider
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --legacy-peer-deps --no-audit --no-fund
+          else
+            npm install --legacy-peer-deps --no-audit --no-fund
+          fi
+
+      - name: Run Legacy & Octokit.NET Provider Tests
+        run: |
+          npm test
+          npx tsx --test src/uploadProviders/octokitProvider.test.ts
+          npm run lint

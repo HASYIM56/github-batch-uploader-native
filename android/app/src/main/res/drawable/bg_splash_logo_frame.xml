@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/splash_shadow_layer"
+        android:left="6dp"
+        android:top="6dp">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/splash_shadow" />
+        </shape>
+    </item>
+    <item
+        android:id="@+id/splash_plate_layer"
+        android:right="6dp"
+        android:bottom="6dp">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/splash_plate_bg" />
+            <stroke
+                android:width="2dp"
+                android:color="@color/splash_border" />
+        </shape>
+    </item>
+</layer-list>

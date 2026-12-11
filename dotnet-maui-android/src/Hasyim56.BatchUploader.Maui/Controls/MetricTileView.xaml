@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:Hasyim56.BatchUploader.Maui.Controls"
+    x:Class="Hasyim56.BatchUploader.Maui.Controls.MetricTileView"
+    x:DataType="controls:MetricTileView"
+    x:Name="Self">
+    <Border Style="{StaticResource ElevatedCardBorder}">
+        <VerticalStackLayout Spacing="4">
+            <Label
+                Text="{Binding LabelText, Source={x:Reference Self}}"
+                Style="{StaticResource MutedCaptionLabel}" />
+            <Label
+                Text="{Binding ValueText, Source={x:Reference Self}}"
+                FontFamily="{DynamicResource AppDisplayFont}"
+                FontSize="24"
+                TextColor="{DynamicResource AppAccentColor}" />
+        </VerticalStackLayout>
+    </Border>
+</ContentView>
