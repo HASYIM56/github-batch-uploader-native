@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Hasyim56.BatchUploader.OctokitProvider</RootNamespace>
+    <AssemblyName>OctokitBatchUploader</AssemblyName>
+    <DefaultItemExcludes>$(DefaultItemExcludes);OctokitBatchUploader.Tests/**;OctokitBatchUploader.Cli/**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Official GitHub Octokit.NET client (https://github.com/octokit/octokit.net) -->
+    <PackageReference Include="Octokit" Version="13.0.1" />
+  </ItemGroup>
+</Project>

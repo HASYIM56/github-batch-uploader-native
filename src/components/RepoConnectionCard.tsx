@@ -1,5 +1,6 @@
 import { useRef, useState, type ClipboardEvent } from 'react';
 import type { RepoOption, RepoVisibility } from '../core/types';
+import { QuickRepoPicker } from './QuickRepoPicker';
 
 interface RepoConnectionCardProps {
   pat: string;
@@ -27,6 +28,7 @@ interface RepoConnectionCardProps {
   onVerifyConnection: () => void;
   isCreatingRepo: boolean;
   onCreateRepo: () => void;
+  connState?: 'idle' | 'connected' | 'error';
 }
 
 export function RepoConnectionCard({
@@ -55,6 +57,7 @@ export function RepoConnectionCard({
   onVerifyConnection,
   isCreatingRepo,
   onCreateRepo,
+  connState = 'idle',
 }: RepoConnectionCardProps) {
   const [showPat, setShowPat] = useState(false);
   const patInputRef = useRef<HTMLInputElement | null>(null);
@@ -182,28 +185,18 @@ export function RepoConnectionCard({
         </div>
       </div>
 
-      {repoOptions.length > 0 && (
-        <div className="form-group">
-          <label htmlFor="repoSelectDropdown">
-            Pilih Cepat Repository Anda
-            <small>{repoOptions.length} repo</small>
-          </label>
-          <select
-            id="repoSelectDropdown"
-            defaultValue=""
-            onChange={(e) => {
-              if (e.target.value) onSelectQuickRepo(e.target.value);
-            }}
-          >
-            <option value="">-- Pilih repository ({repoOptions.length}) --</option>
-            {repoOptions.map((r) => (
-              <option key={r.fullName} value={r.fullName}>
-                {r.isPrivate ? '🔒' : '🌐'} {r.fullName}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
+      <QuickRepoPicker
+        repoOptions={repoOptions}
+        isLoadingRepos={isLoadingRepos}
+        hasPat={Boolean(pat.trim() || hasNativeStoredPat)}
+        selectedOwner={owner}
+        selectedRepo={repo}
+        selectedBranch={branch}
+        selectedVisibility={visibility}
+        connState={connState}
+        onLoadRepos={onLoadRepos}
+        onSelectQuickRepo={onSelectQuickRepo}
+      />
 
       <div className="form-group">
         <span className="field-label">

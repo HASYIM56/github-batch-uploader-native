@@ -11,6 +11,7 @@ export function BottomNav({ activeNav, onSelectNav }: BottomNavProps) {
       <button
         type="button"
         className={`android-nav-item ${activeNav === 'workspace' ? 'active' : ''}`}
+        aria-current={activeNav === 'workspace' ? 'page' : undefined}
         onClick={() => onSelectNav('workspace')}
       >
         <span className="android-nav-indicator">
@@ -34,6 +35,7 @@ export function BottomNav({ activeNav, onSelectNav }: BottomNavProps) {
       <button
         type="button"
         className={`android-nav-item ${activeNav === 'explorer' ? 'active' : ''}`}
+        aria-current={activeNav === 'explorer' ? 'page' : undefined}
         onClick={() => onSelectNav('explorer')}
       >
         <span className="android-nav-indicator">
@@ -56,6 +58,7 @@ export function BottomNav({ activeNav, onSelectNav }: BottomNavProps) {
       <button
         type="button"
         className={`android-nav-item ${activeNav === 'history' ? 'active' : ''}`}
+        aria-current={activeNav === 'history' ? 'page' : undefined}
         onClick={() => onSelectNav('history')}
       >
         <span className="android-nav-indicator">
@@ -78,6 +81,7 @@ export function BottomNav({ activeNav, onSelectNav }: BottomNavProps) {
       <button
         type="button"
         className={`android-nav-item ${activeNav === 'settings' ? 'active' : ''}`}
+        aria-current={activeNav === 'settings' ? 'page' : undefined}
         onClick={() => onSelectNav('settings')}
       >
         <span className="android-nav-indicator">
@@ -96,31 +100,6 @@ export function BottomNav({ activeNav, onSelectNav }: BottomNavProps) {
         </span>
         <span>Opsi</span>
       </button>
-
-      <a
-        className="android-author-chip"
-        href="https://instagram.com/hasyim56_modder"
-        target="_blank"
-        rel="noopener noreferrer"
-        title="Instagram @hasyim56_modder"
-      >
-        <svg
-          width="14"
-          height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
-          <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
-          <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
-        </svg>
-        <span>@hasyim56_modder</span>
-      </a>
     </nav>
   );
 }

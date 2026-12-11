@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView
+    x:Class="Hasyim56.BatchUploader.Maui.Controls.BiometricLockView"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:Hasyim56.BatchUploader.Maui.Core.ViewModels;assembly=Hasyim56.BatchUploader.Maui.Core"
+    x:DataType="vm:BiometricLockViewModel"
+    IsVisible="{Binding IsVisible}">
+
+    <Grid BackgroundColor="{DynamicResource AppBgColor}">
+        <GraphicsView x:Name="AmbientCanvas" InputTransparent="True" />
+
+        <VerticalStackLayout
+            VerticalOptions="Center"
+            HorizontalOptions="Center"
+            Spacing="18"
+            Padding="28">
+
+            <!-- Stage Indicator -->
+            <Border
+                HorizontalOptions="Center"
+                Padding="12,5"
+                BackgroundColor="{DynamicResource AppSurfaceColor}"
+                Stroke="{DynamicResource AppLineBrush}"
+                StrokeThickness="1"
+                IsVisible="{Binding IsTamperLocked, Converter={StaticResource InverseBoolConverter}}">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="14" />
+                </Border.StrokeShape>
+                <Label
+                    Text="{Binding StagePillText}"
+                    Style="{StaticResource EyebrowLabel}"
+                    FontSize="10"
+                    VerticalTextAlignment="Center" />
+            </Border>
+
+            <!-- Primary Focal Point: Proportional Borderless Fingerprint Visual -->
+            <Border
+                WidthRequest="216"
+                HeightRequest="260"
+                HorizontalOptions="Center"
+                BackgroundColor="Transparent"
+                StrokeThickness="0"
+                Padding="10">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="108" />
+                </Border.StrokeShape>
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding AuthenticateCommand}" />
+                </Border.GestureRecognizers>
+                <GraphicsView
+                    x:Name="ScannerCanvas"
+                    WidthRequest="192"
+                    HeightRequest="240"
+                    HorizontalOptions="Center"
+                    VerticalOptions="Center" />
+            </Border>
+
+            <!-- Status & Action Controls -->
+            <VerticalStackLayout
+                Spacing="10"
+                HorizontalOptions="Center"
+                MaximumWidthRequest="300"
+                IsVisible="{Binding IsTamperLocked, Converter={StaticResource InverseBoolConverter}}">
+                <Label
+                    Text="{Binding StatusMessage}"
+                    Style="{StaticResource BodyBoldLabel}"
+                    FontSize="14"
+                    HorizontalTextAlignment="Center" />
+                <Label
+                    Text="{Binding SubMessage}"
+                    Style="{StaticResource MutedCaptionLabel}"
+                    FontSize="12"
+                    HorizontalTextAlignment="Center"
+                    Opacity="0.88" />
+
+                <Button
+                    Text="{Binding PrimaryActionLabel}"
+                    Style="{StaticResource PrimaryActionButton}"
+                    Command="{Binding AuthenticateCommand}"
+                    IsEnabled="{Binding CanAuthenticate}"
+                    Margin="0,6,0,0" />
+
+                <Button
+                    Text="Gunakan PIN / Sandi Perangkat"
+                    Style="{StaticResource SecondaryActionButton}"
+                    Command="{Binding AuthenticateWithDeviceCredentialCommand}"
+                    IsVisible="{Binding CanUseDeviceCredentialFallback}" />
+
+                <Button
+                    Text="Daftarkan Sidik Jari di Android"
+                    Style="{StaticResource GhostCompactButton}"
+                    Command="{Binding OpenBiometricEnrollCommand}"
+                    IsVisible="{Binding NeedsEnrollment}" />
+            </VerticalStackLayout>
+
+            <!-- Keystore Tamper Safeguard Only -->
+            <VerticalStackLayout
+                Spacing="14"
+                HorizontalOptions="Center"
+                IsVisible="{Binding IsTamperLocked}">
+                <Label
+                    Text="{Binding StatusMessage}"
+                    Style="{StaticResource MutedCaptionLabel}"
+                    FontSize="13"
+                    TextColor="{DynamicResource AppErrColor}"
+                    MaximumWidthRequest="280"
+                    HorizontalTextAlignment="Center" />
+                <Button
+                    Text="Reset Darurat Integritas Keystore"
+                    Style="{StaticResource DangerActionButton}"
+                    Command="{Binding EmergencyResetCommand}" />
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </Grid>
+</ContentView>

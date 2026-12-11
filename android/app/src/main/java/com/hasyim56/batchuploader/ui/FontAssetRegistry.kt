@@ -25,6 +25,31 @@ enum class LocalFontFamily(
         resId = R.font.space_mono,
         defaultAssetPath = "fonts/space-mono/space-mono-400.ttf",
         systemFallback = Typeface.MONOSPACE
+    ),
+    PLUS_JAKARTA_SANS(
+        resId = R.font.plus_jakarta_sans,
+        defaultAssetPath = "fonts/plus-jakarta-sans/plus-jakarta-sans-700.ttf",
+        systemFallback = Typeface.SANS_SERIF
+    ),
+    INTER(
+        resId = R.font.inter,
+        defaultAssetPath = "fonts/inter/inter-400.ttf",
+        systemFallback = Typeface.SANS_SERIF
+    ),
+    DM_SANS(
+        resId = R.font.dm_sans,
+        defaultAssetPath = "fonts/dm-sans/dm-sans-400.ttf",
+        systemFallback = Typeface.SANS_SERIF
+    ),
+    DM_SERIF_DISPLAY(
+        resId = R.font.dm_serif_display,
+        defaultAssetPath = "fonts/dm-serif-display/dm-serif-display-400.ttf",
+        systemFallback = Typeface.SERIF
+    ),
+    ITALIANNO(
+        resId = R.font.italianno,
+        defaultAssetPath = "fonts/italianno/italianno-400.ttf",
+        systemFallback = Typeface.SERIF
     )
 }
 

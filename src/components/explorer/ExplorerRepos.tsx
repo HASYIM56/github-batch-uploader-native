@@ -378,7 +378,18 @@ export function ExplorerRepos({
             </thead>
             <tbody>
               {pageItems.map((r) => (
-                <tr key={r.id} onClick={() => onOpenRepo(r.full_name)}>
+                <tr
+                  key={r.id}
+                  tabIndex={0}
+                  role="button"
+                  onClick={() => onOpenRepo(r.full_name)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onOpenRepo(r.full_name);
+                    }
+                  }}
+                >
                   <td>
                     <div className="ghx-table-repo-name">{r.name}</div>
                     <div className="ghx-table-repo-desc ghx-truncate">

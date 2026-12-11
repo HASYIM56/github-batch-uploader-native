@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:Hasyim56.BatchUploader.Maui.Controls"
+    x:Class="Hasyim56.BatchUploader.Maui.Controls.StatusBadgeView"
+    x:DataType="controls:StatusBadgeView"
+    x:Name="Self">
+    <Border
+        Padding="10,4"
+        StrokeThickness="1"
+        BackgroundColor="{DynamicResource AppSurfaceElevatedColor}"
+        HorizontalOptions="Start">
+        <Border.StrokeShape>
+            <RoundRectangle CornerRadius="{DynamicResource AppInputCornerRadius}" />
+        </Border.StrokeShape>
+        <Border.Stroke>
+            <SolidColorBrush Color="{Binding BadgeColor, Source={x:Reference Self}}" />
+        </Border.Stroke>
+        <Label
+            Text="{Binding StatusText, Source={x:Reference Self}}"
+            TextColor="{Binding BadgeColor, Source={x:Reference Self}}"
+            FontFamily="{DynamicResource AppMonoFont}"
+            FontAttributes="Bold"
+            FontSize="11"
+            VerticalTextAlignment="Center" />
+    </Border>
+</ContentView>

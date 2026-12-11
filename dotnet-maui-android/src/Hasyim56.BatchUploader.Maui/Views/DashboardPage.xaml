@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:Hasyim56.BatchUploader.Maui.Core.ViewModels;assembly=Hasyim56.BatchUploader.Maui.Core"
+    xmlns:models="clr-namespace:Hasyim56.BatchUploader.Maui.Core.Models;assembly=Hasyim56.BatchUploader.Maui.Core"
+    xmlns:controls="clr-namespace:Hasyim56.BatchUploader.Maui.Controls"
+    x:Class="Hasyim56.BatchUploader.Maui.Views.DashboardPage"
+    x:DataType="vm:DashboardViewModel"
+    Title="{Binding Title}">
+
+    <RefreshView IsRefreshing="{Binding IsLoading}" Command="{Binding RefreshCommand}">
+        <ScrollView>
+            <VerticalStackLayout Padding="16" Spacing="16">
+
+                <!-- Hero Brand Card -->
+                <Border Style="{StaticResource SurfaceCardBorder}">
+                    <VerticalStackLayout Spacing="12">
+                        <Grid ColumnDefinitions="56,*" ColumnSpacing="12">
+                            <Border
+                                Grid.Column="0"
+                                WidthRequest="56"
+                                HeightRequest="56"
+                                Stroke="{DynamicResource AppAccentBrush}"
+                                StrokeThickness="1"
+                                StrokeShape="RoundRectangle 14"
+                                Padding="2">
+                                <Image
+                                    Source="h56_logo.jpg"
+                                    Aspect="AspectFill"
+                                    SemanticProperties.Description="Logo Hasyim56 GitHub Batch Uploader" />
+                            </Border>
+                            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+                                <Label Text="GitHub Batch Uploader" Style="{StaticResource DisplayHeadingLabel}" FontSize="22" />
+                                <Label Text="{Binding ActiveMethodLabel}" Style="{StaticResource MutedCaptionLabel}" />
+                            </VerticalStackLayout>
+                        </Grid>
+
+                        <Image
+                            Source="hero_upload_illustration.png"
+                            HeightRequest="130"
+                            Aspect="AspectFit"
+                            SemanticProperties.Description="Ilustrasi alur upload atomic Git Trees" />
+
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <Button
+                                Grid.Column="0"
+                                Text="Mulai Upload"
+                                Style="{StaticResource PrimaryActionButton}"
+                                Command="{Binding OpenBatchUploadCommand}"
+                                SemanticProperties.Hint="Buka Batch Upload Manager" />
+                            <Button
+                                Grid.Column="1"
+                                Text="Kelola Repo"
+                                Style="{StaticResource SecondaryActionButton}"
+                                Command="{Binding OpenRepositoriesCommand}"
+                                SemanticProperties.Hint="Buka halaman manajemen repository dan PAT" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Auth & Rate Limit Status -->
+                <Border Style="{StaticResource SurfaceCardBorder}">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="STATUS KONEKSI OCTOKIT.NET" Style="{StaticResource MutedCaptionLabel}" />
+                        <Label Text="{Binding AuthenticatedUser}" Style="{StaticResource SectionHeadingLabel}" />
+                        <Label Text="{Binding TokenMaskedPreview, StringFormat='Secure PAT: {0}'}" Style="{StaticResource MonoCodeLabel}" />
+                        <Label Text="{Binding RateLimitLabel}" Style="{StaticResource MutedCaptionLabel}" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Metrics Grid -->
+                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                    <controls:MetricTileView Grid.Column="0" LabelText="Workflows" ValueText="{Binding WorkflowCount}" />
+                    <controls:MetricTileView Grid.Column="1" LabelText="Task Aktif" ValueText="{Binding ActiveTaskCount}" />
+                    <controls:MetricTileView Grid.Column="2" LabelText="Commit Sukses" ValueText="{Binding CompletedUploadCount}" />
+                </Grid>
+
+                <!-- Unified Loading / Error / Empty Feedback -->
+                <controls:StateFeedbackView
+                    IsLoading="{Binding IsLoading}"
+                    HasError="{Binding HasError}"
+                    ErrorMessage="{Binding ErrorMessage}"
+                    IsEmpty="{Binding IsEmpty}"
+                    EmptyMessage="{Binding EmptyMessage}"
+                    EmptyIllustration="empty_queue_illustration.png" />
+
+                <!-- Recent Workflows -->
+                <Border Style="{StaticResource SurfaceCardBorder}">
+                    <VerticalStackLayout Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Grid.Column="0" Text="Workflow Terbaru" Style="{StaticResource SectionHeadingLabel}" VerticalOptions="Center" />
+                            <Button
+                                Grid.Column="1"
+                                Text="Builder"
+                                Style="{StaticResource SecondaryActionButton}"
+                                Command="{Binding OpenWorkflowBuilderCommand}" />
+                        </Grid>
+
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding RecentWorkflows}" Spacing="8">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="models:WorkflowDefinition">
+                                    <Border Style="{StaticResource ElevatedCardBorder}">
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer
+                                                Command="{Binding Source={RelativeSource AncestorType={x:Type vm:DashboardViewModel}}, Path=OpenWorkflowDetailCommand}"
+                                                CommandParameter="{Binding .}" />
+                                        </Border.GestureRecognizers>
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                            <VerticalStackLayout Grid.Column="0" Spacing="2">
+                                                <Label Text="{Binding Name}" FontFamily="{DynamicResource AppBodyBoldFont}" FontSize="15" />
+                                                <Label Text="{Binding TargetSlug}" Style="{StaticResource MutedCaptionLabel}" />
+                                            </VerticalStackLayout>
+                                            <controls:StatusBadgeView
+                                                Grid.Column="1"
+                                                VerticalOptions="Center"
+                                                StatusText="{Binding LastStatus}"
+                                                BadgeColor="{Binding LastStatus, Converter={StaticResource StatusToBrushConverter}}" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Recent Upload History -->
+                <Border Style="{StaticResource SurfaceCardBorder}">
+                    <VerticalStackLayout Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Grid.Column="0" Text="Riwayat Commit Terbaru" Style="{StaticResource SectionHeadingLabel}" VerticalOptions="Center" />
+                            <Button
+                                Grid.Column="1"
+                                Text="Tasks"
+                                Style="{StaticResource SecondaryActionButton}"
+                                Command="{Binding OpenTaskMonitoringCommand}" />
+                        </Grid>
+
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding RecentHistory}" Spacing="8">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="models:UploadHistoryRecord">
+                                    <Border Style="{StaticResource ElevatedCardBorder}">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                            <VerticalStackLayout Grid.Column="0" Spacing="2">
+                                                <Label Text="{Binding RepositorySlug}" FontFamily="{DynamicResource AppBodyBoldFont}" FontSize="14" />
+                                                <Label Text="{Binding ShortSha, StringFormat='SHA: {0}'}" Style="{StaticResource MonoCodeLabel}" />
+                                            </VerticalStackLayout>
+                                            <controls:StatusBadgeView
+                                                Grid.Column="1"
+                                                VerticalOptions="Center"
+                                                StatusText="{Binding Status}"
+                                                BadgeColor="{Binding Status, Converter={StaticResource StatusToBrushConverter}}" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+
+            </VerticalStackLayout>
+        </ScrollView>
+    </RefreshView>
+</ContentPage>

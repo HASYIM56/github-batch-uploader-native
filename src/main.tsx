@@ -4,6 +4,7 @@ import App from './App.tsx';
 import './styles/fonts.css';
 import './styles/splash.css';
 import './index.css';
+import './styles/themes.css';
 
 const SELECTABLE_SELECTOR =
   'input, textarea, [contenteditable="true"], .modal-code, .allow-text-select';

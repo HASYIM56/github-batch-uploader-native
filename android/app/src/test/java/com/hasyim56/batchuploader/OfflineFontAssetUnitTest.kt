@@ -29,12 +29,12 @@ class OfflineFontAssetUnitTest {
         assertTrue(root.optBoolean("offlineReady", false))
 
         val families = root.getJSONArray("families")
-        assertEquals(3, families.length())
+        assertEquals(8, families.length())
 
         for (i in 0 until families.length()) {
             val fam = families.getJSONObject(i)
             val variants = fam.getJSONArray("variants")
-            assertTrue(variants.length() >= 4)
+            assertTrue(variants.length() >= 1)
             for (j in 0 until variants.length()) {
                 val variant = variants.getJSONObject(j)
                 val assetPath = variant.getString("assetPath")
@@ -52,7 +52,16 @@ class OfflineFontAssetUnitTest {
     @Test
     fun xmlFontFamiliesAndPublicHtmlHaveNoExternalFontCdnDependencies() {
         val mainDir = resolveMainSrcDir()
-        val xmlFamilies = listOf("pixelify_sans.xml", "space_grotesk.xml", "space_mono.xml")
+        val xmlFamilies = listOf(
+            "pixelify_sans.xml",
+            "space_grotesk.xml",
+            "space_mono.xml",
+            "plus_jakarta_sans.xml",
+            "inter.xml",
+            "dm_sans.xml",
+            "dm_serif_display.xml",
+            "italianno.xml"
+        )
         for (xmlName in xmlFamilies) {
             val xmlFile = File(mainDir, "res/font/$xmlName")
             assertTrue("Missing res/font/$xmlName", xmlFile.isFile)

@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView
+    x:Class="Hasyim56.BatchUploader.Maui.Controls.SplashOverlayView"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:graphics="clr-namespace:Hasyim56.BatchUploader.Maui.Graphics"
+    xmlns:vm="clr-namespace:Hasyim56.BatchUploader.Maui.Core.ViewModels;assembly=Hasyim56.BatchUploader.Maui.Core"
+    x:DataType="vm:MainShellViewModel"
+    IsVisible="{Binding IsSplashVisible}">
+
+    <Grid BackgroundColor="{DynamicResource AppBgColor}">
+        <GraphicsView x:Name="AmbientCanvas" InputTransparent="True" />
+
+        <VerticalStackLayout
+            HorizontalOptions="Center"
+            VerticalOptions="Center"
+            Spacing="18"
+            WidthRequest="300">
+
+            <Border
+                HorizontalOptions="Center"
+                WidthRequest="88"
+                HeightRequest="88"
+                BackgroundColor="#FFFFFF"
+                Stroke="{DynamicResource AppAccentBrush}"
+                StrokeThickness="1.5">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="24" />
+                </Border.StrokeShape>
+                <Image
+                    Source="h56_logo.jpg"
+                    Aspect="AspectFit"
+                    WidthRequest="80"
+                    HeightRequest="80"
+                    HorizontalOptions="Center"
+                    VerticalOptions="Center" />
+            </Border>
+
+            <VerticalStackLayout Spacing="6" HorizontalOptions="Center">
+                <Label
+                    Text="H56 STUDIO · NATIVE ENGINE"
+                    Style="{StaticResource EyebrowLabel}"
+                    HorizontalTextAlignment="Center" />
+                <Label
+                    Text="GitHub Batch Uploader"
+                    Style="{StaticResource DisplayHeadingLabel}"
+                    FontSize="24"
+                    HorizontalTextAlignment="Center" />
+                <Label
+                    Text="Octokit.NET Git Trees · Android Foreground Sync"
+                    Style="{StaticResource MutedCaptionLabel}"
+                    HorizontalTextAlignment="Center" />
+            </VerticalStackLayout>
+
+            <VerticalStackLayout Spacing="8">
+                <ProgressBar x:Name="BootProgressBar" Progress="0.82" />
+                <Label
+                    Text="Menyiapkan Keystore, Tema &amp; Octokit.NET Provider..."
+                    Style="{StaticResource MonoCodeLabel}"
+                    FontSize="11"
+                    TextColor="{DynamicResource AppMutedColor}"
+                    HorizontalTextAlignment="Center" />
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </Grid>
+</ContentView>

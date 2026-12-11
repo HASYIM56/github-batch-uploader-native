@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180" viewBox="0 0 320 180">
+  <rect x="8" y="8" width="304" height="164" rx="14" fill="#0D0D0D" stroke="#FFB000" stroke-width="3" />
+  <rect x="28" y="34" width="112" height="84" rx="8" fill="#18181B" stroke="#F4F4F2" stroke-width="2" />
+  <path d="M52 58H116M52 78H100M52 98H88" stroke="#FFB000" stroke-width="5" stroke-linecap="round" />
+  <path d="M156 76H204M192 64L206 76L192 88" stroke="#3DDC84" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+  <circle cx="256" cy="76" r="34" fill="#18181B" stroke="#FFB000" stroke-width="3" />
+  <path d="M256 56V96M236 76H276" stroke="#F4F4F2" stroke-width="4" stroke-linecap="round" />
+  <text x="28" y="148" fill="#9A9A96" font-family="monospace" font-size="13">OCTOKIT.NET ATOMIC GIT TREES</text>
+</svg>

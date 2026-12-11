@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView
+    x:Class="Hasyim56.BatchUploader.Maui.Controls.ToastOverlayView"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:models="clr-namespace:Hasyim56.BatchUploader.Maui.Core.Models;assembly=Hasyim56.BatchUploader.Maui.Core"
+    xmlns:vm="clr-namespace:Hasyim56.BatchUploader.Maui.Core.ViewModels;assembly=Hasyim56.BatchUploader.Maui.Core"
+    x:DataType="vm:ToastAndLogCoordinator"
+    InputTransparent="True">
+
+    <VerticalStackLayout
+        Margin="14,14,14,76"
+        Spacing="8"
+        VerticalOptions="End"
+        HorizontalOptions="Fill"
+        MaximumWidthRequest="440"
+        InputTransparent="False"
+        BindableLayout.ItemsSource="{Binding Toasts}">
+        <BindableLayout.ItemTemplate>
+            <DataTemplate x:DataType="models:ToastNotificationItem">
+                <Border
+                    Padding="12,10"
+                    BackgroundColor="{DynamicResource AppSurfaceColor}"
+                    Stroke="{Binding Level, Converter={StaticResource ActivityLevelToBrushConverter}}"
+                    StrokeThickness="1">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="{DynamicResource AppInputCornerRadius}" />
+                    </Border.StrokeShape>
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                        <BoxView
+                            WidthRequest="4"
+                            VerticalOptions="Fill"
+                            Color="{Binding Level, Converter={StaticResource ActivityLevelToColorConverter}}" />
+                        <Label
+                            Grid.Column="1"
+                            Text="{Binding Message}"
+                            Style="{StaticResource BodyLabel}"
+                            FontSize="12"
+                            VerticalOptions="Center" />
+                        <Button
+                            Grid.Column="2"
+                            Text="×"
+                            FontSize="14"
+                            Padding="6,2"
+                            MinimumWidthRequest="32"
+                            MinimumHeightRequest="32"
+                            BackgroundColor="Transparent"
+                            TextColor="{DynamicResource AppMutedColor}"
+                            Command="{Binding Source={RelativeSource AncestorType={x:Type vm:ToastAndLogCoordinator}}, Path=DismissToastCommand}"
+                            CommandParameter="{Binding Id}" />
+                    </Grid>
+                </Border>
+            </DataTemplate>
+        </BindableLayout.ItemTemplate>
+    </VerticalStackLayout>
+</ContentView>

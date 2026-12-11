@@ -30,6 +30,15 @@ export type FileStatusFilter = 'all' | 'ready' | 'success' | 'error';
 
 export type LogLevel = 'info' | 'success' | 'warn' | 'error';
 
+export type AppThemeId = 'dark' | 'light' | 'crimson-oneui' | 'noir' | 'nocturne';
+
+export interface ThemeVisualOptions {
+  glow: boolean;
+  glowIntensity: number;
+  glass: boolean;
+  reducedMotion: boolean;
+}
+
 export type TaskStatus =
   | 'pending'
   | 'running'

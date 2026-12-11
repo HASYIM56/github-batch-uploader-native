@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Shell
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:views="clr-namespace:Hasyim56.BatchUploader.Maui.Views"
+    x:Class="Hasyim56.BatchUploader.Maui.AppShell"
+    Shell.FlyoutBehavior="Disabled"
+    Shell.NavBarIsVisible="False"
+    Shell.TabBarIsVisible="False">
+
+    <ShellContent
+        Title="GitHub Batch Uploader"
+        Route="main"
+        ContentTemplate="{DataTemplate views:MainHostPage}" />
+</Shell>

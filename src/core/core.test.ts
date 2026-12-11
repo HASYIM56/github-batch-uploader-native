@@ -381,7 +381,7 @@ test('offline fonts manifest, local assets, @font-face CSS, and index.html have 
     }>;
   };
   assert.equal(manifest.offlineReady, true);
-  assert.equal(manifest.families.length, 3);
+  assert.equal(manifest.families.length, 8);
 
   const fontsCss = fs.readFileSync(path.join(rootDir, 'src/styles/fonts.css'), 'utf-8');
   assert.equal(fontsCss.includes('fonts.googleapis.com'), false);
@@ -445,6 +445,7 @@ test('splash screen branding assets, Light/Dark palettes, and native resources a
   const splashCss = fs.readFileSync(path.join(rootDir, 'src/styles/splash.css'), 'utf-8');
   assert.equal(splashCss.includes(':root[data-theme="light"] .gbu-splash-overlay'), true);
   assert.equal(splashCss.includes(':root[data-theme="dark"] .gbu-splash-overlay'), true);
+  assert.equal(splashCss.includes(':root[data-theme="nocturne"] .gbu-splash-overlay'), true);
 
   const nativeSplashLayout = fs.readFileSync(
     path.join(rootDir, 'android/app/src/main/res/layout/view_native_splash.xml'),
@@ -472,6 +473,228 @@ test('splash screen branding assets, Light/Dark palettes, and native resources a
   assert.equal(androidStrings.includes('Github Batch Uploader'), true);
   assert.equal(androidStrings.includes('build by @hasyim56_modder'), true);
 });
+
+test('biometric 2-step authentication bridge, Indonesian copy, and Go/Kotlin native modules exist', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const { BIOMETRIC_COPY, buildWebCapability } = await import('../native/biometricBridge.ts');
+
+  assert.equal(
+    BIOMETRIC_COPY.HEADER_MESSAGE,
+    'Aplikasi ini dilindungi dengan sidik jari. Gunakan sidik jari Anda untuk verifikasi.'
+  );
+  assert.equal(BIOMETRIC_COPY.PLACE_FINGER, 'Letakkan jari Anda pada sensor sidik jari');
+  assert.equal(BIOMETRIC_COPY.SUCCESS, 'Verifikasi sidik jari berhasil');
+  assert.equal(
+    BIOMETRIC_COPY.FAILED,
+    'Sidik jari tidak dikenali. Silakan coba kembali'
+  );
+  assert.equal(BIOMETRIC_COPY.CANCELLED, 'Autentikasi dibatalkan');
+
+  assert.equal(buildWebCapability('no_hardware').isSupported, false);
+  assert.equal(buildWebCapability('none_enrolled').isEnrolled, false);
+  assert.equal(buildWebCapability('available').isSupported, true);
+
+  const rootDir = process.cwd();
+  const requiredFiles = [
+    'go-biometric-db/go.mod',
+    'go-biometric-db/schema.go',
+    'go-biometric-db/store.go',
+    'go-biometric-db/store_test.go',
+    'android/app/src/main/java/com/hasyim56/batchuploader/biometric/BiometricModels.kt',
+    'android/app/src/main/java/com/hasyim56/batchuploader/biometric/BiometricKeystoreManager.kt',
+    'android/app/src/main/java/com/hasyim56/batchuploader/biometric/BiometricCapabilityChecker.kt',
+    'android/app/src/main/java/com/hasyim56/batchuploader/biometric/GoLocalDatabaseBridge.kt',
+    'android/app/src/main/java/com/hasyim56/batchuploader/biometric/BiometricSessionManager.kt',
+    'android/app/src/main/java/com/hasyim56/batchuploader/biometric/BiometricPromptCoordinator.kt',
+    'android/app/src/main/java/com/hasyim56/batchuploader/biometric/BiometricAuthPlugin.kt',
+    'src/components/FingerprintScannerSvg.tsx',
+    'src/components/BiometricLockScreen.tsx',
+    'src/components/BiometricSettingsCard.tsx',
+  ];
+
+  for (const rel of requiredFiles) {
+    assert.equal(fs.existsSync(path.join(rootDir, rel)), true, `Missing required file: ${rel}`);
+  }
+
+  const manifest = fs.readFileSync(
+    path.join(rootDir, 'android/app/src/main/AndroidManifest.xml'),
+    'utf-8'
+  );
+  assert.equal(manifest.includes('android.permission.USE_BIOMETRIC'), true);
+
+  const gradle = fs.readFileSync(path.join(rootDir, 'android/app/build.gradle'), 'utf-8');
+  assert.equal(gradle.includes('androidx.biometric:biometric:1.1.0'), true);
+  assert.equal(manifest.includes('android.permission.WRITE_EXTERNAL_STORAGE'), true);
+
+  const lockScreenSource = fs.readFileSync(
+    path.join(rootDir, 'src/components/BiometricLockScreen.tsx'),
+    'utf-8'
+  );
+  assert.equal(lockScreenSource.includes('Konfirmasi'), true);
+  assert.equal(lockScreenSource.includes('bio-confirm-btn'), true);
+  assert.equal(lockScreenSource.includes('Simulasi Gagal'), false);
+  assert.equal(lockScreenSource.includes('Simulasi Batal'), false);
+  assert.equal(lockScreenSource.includes('triggerBiometricStep'), true);
+
+  const storageInitPath = path.join(
+    rootDir,
+    'android/app/src/main/java/com/hasyim56/batchuploader/storage/SharedStorageInitializer.kt'
+  );
+  assert.equal(fs.existsSync(storageInitPath), true);
+  const storageInitSource = fs.readFileSync(storageInitPath, 'utf-8');
+  assert.equal(storageInitSource.includes('HASYIM56-Batch-Github-Uploader'), true);
+  assert.equal(storageInitSource.includes('pesan.txt'), true);
+  assert.equal(
+    storageInitSource.includes('Gunakan seperlunya, tetap semangat ~HASYIM56'),
+    true
+  );
+
+  const storageTestPath = path.join(
+    rootDir,
+    'android/app/src/test/java/com/hasyim56/batchuploader/SharedStorageInitializerUnitTest.kt'
+  );
+  assert.equal(fs.existsSync(storageTestPath), true);
+
+  const mainActivitySource = fs.readFileSync(
+    path.join(rootDir, 'android/app/src/main/java/com/hasyim56/batchuploader/MainActivity.kt'),
+    'utf-8'
+  );
+  assert.equal(mainActivitySource.includes('SharedStorageInitializer.ensureInitializedAsync'), true);
+});
+
+test('advanced theme registry defines all 5 themes with offline styling and option sanitization', async () => {
+  const {
+    APP_THEMES,
+    DEFAULT_THEME_VISUAL_OPTIONS,
+    normalizeThemeId,
+    isKnownThemeId,
+    getThemeDefinition,
+    sanitizeThemeOptions,
+  } = await import('./themes.ts');
+
+  assert.equal(APP_THEMES.length, 5);
+  assert.deepEqual(
+    APP_THEMES.map((t) => t.id),
+    ['dark', 'light', 'crimson-oneui', 'noir', 'nocturne']
+  );
+
+  assert.equal(isKnownThemeId('crimson-oneui'), true);
+  assert.equal(isKnownThemeId('noir'), true);
+  assert.equal(isKnownThemeId('nocturne'), true);
+  assert.equal(isKnownThemeId('unknown'), false);
+
+  assert.equal(normalizeThemeId('CRIMSON-ONEUI'), 'crimson-oneui');
+  assert.equal(normalizeThemeId('NOCTURNE'), 'nocturne');
+  assert.equal(normalizeThemeId('invalid-theme', 'noir'), 'noir');
+  assert.equal(getThemeDefinition('crimson-oneui').name, 'Crimson One UI');
+  assert.equal(getThemeDefinition('nocturne').name, 'Nocturne Dark Luxury');
+
+  const sanitized = sanitizeThemeOptions({
+    glow: false,
+    glowIntensity: 200,
+    glass: false,
+    reducedMotion: true,
+  });
+  assert.deepEqual(sanitized, {
+    glow: false,
+    glowIntensity: 150,
+    glass: false,
+    reducedMotion: true,
+  });
+  assert.equal(sanitizeThemeOptions(null).glowIntensity, DEFAULT_THEME_VISUAL_OPTIONS.glowIntensity);
+});
+
+test('QuickRepoPicker integration, native vector assets, and multi-theme styles stay offline-compliant', () => {
+  const rootDir = process.cwd();
+  const quickPickerPath = path.join(rootDir, 'src/components/QuickRepoPicker.tsx');
+  const repoCardPath = path.join(rootDir, 'src/components/RepoConnectionCard.tsx');
+  const indexCssPath = path.join(rootDir, 'src/index.css');
+  const themesCssPath = path.join(rootDir, 'src/styles/themes.css');
+
+  assert.equal(fs.existsSync(quickPickerPath), true);
+  const quickPickerSrc = fs.readFileSync(quickPickerPath, 'utf-8');
+  assert.equal(quickPickerSrc.includes('id="repoSelectDropdown"'), true);
+  assert.equal(quickPickerSrc.includes('onSelectQuickRepo'), true);
+  assert.equal(quickPickerSrc.includes('onLoadRepos'), true);
+  assert.equal(quickPickerSrc.includes('fonts.googleapis.com'), false);
+  assert.equal(quickPickerSrc.includes('fonts.gstatic.com'), false);
+
+  const repoCardSrc = fs.readFileSync(repoCardPath, 'utf-8');
+  assert.equal(repoCardSrc.includes('QuickRepoPicker'), true);
+  assert.equal(repoCardSrc.includes('connState={connState}'), true);
+
+  const indexCss = fs.readFileSync(indexCssPath, 'utf-8');
+  assert.equal(indexCss.includes('.qrp-panel'), true);
+  assert.equal(indexCss.includes('.qrp-repo-card.is-selected'), true);
+
+  const themesCss = fs.readFileSync(themesCssPath, 'utf-8');
+  assert.equal(themesCss.includes(':root[data-theme="light"] .qrp-repo-card.is-selected'), true);
+  assert.equal(themesCss.includes(':root[data-theme="crimson-oneui"] .qrp-panel'), true);
+  assert.equal(themesCss.includes(':root[data-theme="noir"] .qrp-panel'), true);
+  assert.equal(themesCss.includes(':root[data-theme="nocturne"] .qrp-panel'), true);
+
+  const nativeDrawables = [
+    'android/app/src/main/res/drawable/ic_repo_selector.xml',
+    'android/app/src/main/res/drawable/ic_repo_public.xml',
+    'android/app/src/main/res/drawable/ic_repo_private.xml',
+  ];
+  for (const rel of nativeDrawables) {
+    const abs = path.join(rootDir, rel);
+    assert.equal(fs.existsSync(abs), true, `Missing native drawable: ${rel}`);
+    const xml = fs.readFileSync(abs, 'utf-8');
+    assert.equal(xml.includes('<vector'), true, `Invalid vector XML in ${rel}`);
+  }
+});
+
+test('Android Heads-Up notification channels, receiver, plugin bridge, and tap navigation wiring exist', () => {
+  const rootDir = process.cwd();
+  const requiredFiles = [
+    'android/app/src/main/java/com/hasyim56/batchuploader/notification/NotificationPolicy.kt',
+    'android/app/src/main/java/com/hasyim56/batchuploader/notification/AppNotificationManager.kt',
+    'android/app/src/main/java/com/hasyim56/batchuploader/notification/UploadNotificationActionReceiver.kt',
+    'android/app/src/test/java/com/hasyim56/batchuploader/NotificationSystemUnitTest.kt',
+  ];
+
+  for (const rel of requiredFiles) {
+    assert.equal(fs.existsSync(path.join(rootDir, rel)), true, `Missing notification file: ${rel}`);
+  }
+
+  const manifest = fs.readFileSync(
+    path.join(rootDir, 'android/app/src/main/AndroidManifest.xml'),
+    'utf-8'
+  );
+  assert.equal(manifest.includes('android.permission.POST_NOTIFICATIONS'), true);
+  assert.equal(manifest.includes('.notification.UploadNotificationActionReceiver'), true);
+
+  const policySrc = fs.readFileSync(
+    path.join(rootDir, 'android/app/src/main/java/com/hasyim56/batchuploader/notification/NotificationPolicy.kt'),
+    'utf-8'
+  );
+  assert.equal(policySrc.includes('gh_batch_upload_alerts_high_v1'), true);
+  assert.equal(policySrc.includes('gh_batch_upload_status_v1'), true);
+  assert.equal(policySrc.includes('IMPORTANCE_HIGH'), true);
+
+  const bridgeSrc = fs.readFileSync(
+    path.join(rootDir, 'src/native/capacitorBridge.ts'),
+    'utf-8'
+  );
+  assert.equal(bridgeSrc.includes('getNotificationDiagnostics'), true);
+  assert.equal(bridgeSrc.includes('sendTestHeadsUpNotification'), true);
+  assert.equal(bridgeSrc.includes('consumePendingNotificationAction'), true);
+  assert.equal(bridgeSrc.includes("eventName: 'notificationOpened'"), true);
+
+  const settingsSrc = fs.readFileSync(
+    path.join(rootDir, 'src/components/AdvancedSettingsView.tsx'),
+    'utf-8'
+  );
+  assert.equal(settingsSrc.includes('headsUpNotificationHeading'), true);
+  assert.equal(settingsSrc.includes('handleSendTestHeadsUp'), true);
+});
+
+
+
+
 
 
 

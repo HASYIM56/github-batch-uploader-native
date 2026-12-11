@@ -1,9 +1,19 @@
+import { execFile, spawn } from 'child_process';
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
+import { promisify } from 'util';
 import { createServer as createViteServer } from 'vite';
 import { recoverInterruptedTasks, transitionTaskStatus } from './src/core/taskManager';
 import type { BackgroundTask } from './src/core/types';
+
+const execFileAsync = promisify(execFile);
+const DOTNET_CLI_CSPROJ = path.resolve(
+  process.cwd(),
+  'dotnet-octokit-provider',
+  'OctokitBatchUploader.Cli',
+  'OctokitBatchUploader.Cli.csproj'
+);
 
 const PORT = Number(process.env.PORT || 3000);
 const DATA_DIR = path.resolve(process.cwd(), '.data');
@@ -157,6 +167,78 @@ async function bootstrapServer() {
     );
     writeTasksToDisk(taskStore);
     res.json({ tasks: taskStore });
+  });
+
+  // Optional C# Octokit.NET CLI host bridge (active only when .NET 8 SDK/runtime is installed on host)
+  app.get('/api/octokit-dotnet/status', async (_req, res) => {
+    const projectPresent = fs.existsSync(DOTNET_CLI_CSPROJ);
+    if (!projectPresent) {
+      res.json({ available: false, projectPresent: false, dotnetVersion: null });
+      return;
+    }
+    try {
+      const { stdout } = await execFileAsync('dotnet', ['--version'], { timeout: 3000 });
+      res.json({
+        available: true,
+        projectPresent: true,
+        dotnetVersion: stdout.trim(),
+        provider: 'GitHub Batch Upload (Octokit.NET)',
+      });
+    } catch {
+      res.json({ available: false, projectPresent: true, dotnetVersion: null });
+    }
+  });
+
+  app.post('/api/octokit-dotnet/evaluate', async (req, res) => {
+    if (!fs.existsSync(DOTNET_CLI_CSPROJ)) {
+      res.status(404).json({ available: false, error: 'OctokitBatchUploader.Cli project not found.' });
+      return;
+    }
+    const rawFiles = Array.isArray(req.body?.files) ? req.body.files : [];
+    const safeFiles = rawFiles.slice(0, 1000).map((f: Record<string, unknown>, idx: number) => ({
+      Id: String(f?.id ?? `f-${idx}`).slice(0, 80),
+      LocalFilePath: '',
+      RepositoryPath: String(f?.finalPath ?? f?.repositoryPath ?? '').slice(0, 300),
+      SizeBytes: Math.max(0, Number(f?.size ?? f?.sizeBytes ?? 0) || 0),
+      MimeType: String(f?.mimeType ?? 'application/octet-stream').slice(0, 120),
+    }));
+
+    try {
+      const child = spawn(
+        'dotnet',
+        ['run', '--project', DOTNET_CLI_CSPROJ, '--', 'evaluate'],
+        { stdio: ['pipe', 'pipe', 'pipe'] }
+      );
+      let stdout = '';
+      let stderr = '';
+      child.stdout.on('data', (chunk: Buffer) => {
+        stdout += chunk.toString('utf8');
+      });
+      child.stderr.on('data', (chunk: Buffer) => {
+        stderr += chunk.toString('utf8');
+      });
+      child.on('error', () => {
+        if (!res.headersSent) {
+          res.json({ available: false, reason: 'dotnet runtime not available on host' });
+        }
+      });
+      child.on('close', (code) => {
+        if (res.headersSent) return;
+        if (code !== 0) {
+          res.status(500).json({ available: true, error: stderr.trim() || `dotnet exited with ${code}` });
+          return;
+        }
+        try {
+          res.json({ available: true, report: JSON.parse(stdout) });
+        } catch {
+          res.status(500).json({ available: true, error: 'Invalid JSON from C# OctokitBatchUploader.Cli' });
+        }
+      });
+      child.stdin.write(JSON.stringify({ files: safeFiles }));
+      child.stdin.end();
+    } catch {
+      res.json({ available: false, reason: 'dotnet runtime not available on host' });
+    }
   });
 
   if (process.env.NODE_ENV === 'production') {

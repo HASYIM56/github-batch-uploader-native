@@ -1,0 +1,36 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OctokitBatchUploader", "..\dotnet-octokit-provider\OctokitBatchUploader.csproj", "{8F3A4C1E-9B12-4F55-A93E-2D04E71B6101}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hasyim56.BatchUploader.Maui.Core", "src\Hasyim56.BatchUploader.Maui.Core\Hasyim56.BatchUploader.Maui.Core.csproj", "{8F3A4C1E-9B12-4F55-A93E-2D04E71B6201}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hasyim56.BatchUploader.Maui", "src\Hasyim56.BatchUploader.Maui\Hasyim56.BatchUploader.Maui.csproj", "{8F3A4C1E-9B12-4F55-A93E-2D04E71B6202}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hasyim56.BatchUploader.Maui.Tests", "tests\Hasyim56.BatchUploader.Maui.Tests\Hasyim56.BatchUploader.Maui.Tests.csproj", "{8F3A4C1E-9B12-4F55-A93E-2D04E71B6203}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{8F3A4C1E-9B12-4F55-A93E-2D04E71B6101}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8F3A4C1E-9B12-4F55-A93E-2D04E71B6101}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8F3A4C1E-9B12-4F55-A93E-2D04E71B6101}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8F3A4C1E-9B12-4F55-A93E-2D04E71B6101}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8F3A4C1E-9B12-4F55-A93E-2D04E71B6201}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8F3A4C1E-9B12-4F55-A93E-2D04E71B6201}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8F3A4C1E-9B12-4F55-A93E-2D04E71B6201}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8F3A4C1E-9B12-4F55-A93E-2D04E71B6201}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8F3A4C1E-9B12-4F55-A93E-2D04E71B6202}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8F3A4C1E-9B12-4F55-A93E-2D04E71B6202}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8F3A4C1E-9B12-4F55-A93E-2D04E71B6202}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8F3A4C1E-9B12-4F55-A93E-2D04E71B6202}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8F3A4C1E-9B12-4F55-A93E-2D04E71B6203}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8F3A4C1E-9B12-4F55-A93E-2D04E71B6203}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8F3A4C1E-9B12-4F55-A93E-2D04E71B6203}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8F3A4C1E-9B12-4F55-A93E-2D04E71B6203}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

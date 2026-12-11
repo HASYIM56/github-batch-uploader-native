@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Hasyim56.BatchUploader.Maui.Views.MainHostPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:Hasyim56.BatchUploader.Maui.Controls"
+    xmlns:vm="clr-namespace:Hasyim56.BatchUploader.Maui.Core.ViewModels;assembly=Hasyim56.BatchUploader.Maui.Core"
+    x:DataType="vm:MainShellViewModel"
+    Shell.NavBarIsVisible="False"
+    Shell.TabBarIsVisible="False"
+    BackgroundColor="{DynamicResource AppBgColor}">
+
+    <Grid>
+        <!-- Atmospheric Glow / Architectural Backdrop -->
+        <GraphicsView x:Name="AmbientBackdropCanvas" InputTransparent="True" />
+
+        <!-- Primary React-Fidelity Shell Grid -->
+        <Grid RowDefinitions="Auto,*,Auto">
+            <controls:TopNavbarView />
+
+            <ScrollView x:Name="MainScrollView" Grid.Row="1">
+                <VerticalStackLayout Padding="14,16,14,12" Spacing="16" MaximumWidthRequest="960" HorizontalOptions="Center">
+                    <controls:Ex8HeroView x:Name="HeroView" IsVisible="{Binding IsWorkspaceActive}" />
+
+                    <controls:WorkspaceSectionView
+                        x:Name="WorkspaceView"
+                        BindingContext="{Binding Workspace}"
+                        IsVisible="{Binding Source={RelativeSource AncestorType={x:Type vm:MainShellViewModel}}, Path=IsWorkspaceActive}" />
+
+                    <controls:ExplorerSectionView
+                        x:Name="ExplorerView"
+                        BindingContext="{Binding Explorer}"
+                        IsVisible="{Binding Source={RelativeSource AncestorType={x:Type vm:MainShellViewModel}}, Path=IsExplorerActive}" />
+
+                    <controls:HistorySectionView
+                        BindingContext="{Binding History}"
+                        IsVisible="{Binding Source={RelativeSource AncestorType={x:Type vm:MainShellViewModel}}, Path=IsHistoryActive}" />
+
+                    <controls:SettingsSectionView
+                        BindingContext="{Binding Settings}"
+                        IsVisible="{Binding Source={RelativeSource AncestorType={x:Type vm:MainShellViewModel}}, Path=IsSettingsActive}" />
+
+                    <controls:Ex8FooterView x:Name="FooterView" />
+                </VerticalStackLayout>
+            </ScrollView>
+
+            <controls:BottomNavBarView Grid.Row="2" />
+        </Grid>
+
+        <!-- Modals & Full-Screen Layers (Strict Z-Order Matching React Shell) -->
+        <controls:FullscreenMenuOverlayView />
+        <controls:ThemeSelectorModalView BindingContext="{Binding ThemeSelector}" />
+        <controls:ExplorerModalsView BindingContext="{Binding Explorer}" />
+        <controls:FilePreviewModalView />
+        <controls:ToastOverlayView BindingContext="{Binding Coordinator}" />
+        <controls:BiometricLockView x:Name="BiometricOverlay" BindingContext="{Binding BiometricLock}" />
+        <controls:SplashOverlayView x:Name="SplashOverlay" />
+    </Grid>
+</ContentPage>

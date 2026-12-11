@@ -58,7 +58,7 @@ const CUBES = [
 const GEM = buildGemData(400, 130, 100);
 
 const MARQUEE_TEXT =
-  'H56 STUDIO ■ GIT TREES API ■ SINGLE ATOMIC COMMIT ■ ANDROID SAF STREAMING ■ ROOM DB PERSISTENCE ■ @HASYIM56_MODDER ■ ';
+  'GIT TREES API · SINGLE ATOMIC COMMIT · ANDROID SAF STREAMING · ROOM DB CHECKPOINT · OFFLINE READY · ';
 
 export function Ex8HeroShowcase({
   targetRepoLabel,
@@ -220,12 +220,14 @@ interface Ex8AboutAndFooterProps {
   showAbout: boolean;
   onSelectNav: (nav: NavSection) => void;
   onToggleTheme: () => void;
+  onOpenThemeSelector?: () => void;
 }
 
 export function Ex8AboutAndFooter({
   showAbout,
   onSelectNav,
   onToggleTheme,
+  onOpenThemeSelector,
 }: Ex8AboutAndFooterProps) {
   return (
     <>
@@ -328,10 +330,26 @@ export function Ex8AboutAndFooter({
         </small>
 
         <nav aria-label="Utilitas">
-          <button type="button" className="foot-btn" onClick={onToggleTheme}>
-            Invert Theme
+          <button
+            type="button"
+            className="foot-btn"
+            onClick={() => onOpenThemeSelector?.()}
+            style={onOpenThemeSelector ? undefined : { display: 'none' }}
+          >
+            Tema Tampilan
           </button>
-          <a href="#top">Back to top ↑</a>
+          <button type="button" className="foot-btn" onClick={onToggleTheme}>
+            Ganti Tema
+          </button>
+          <a
+            href="#top"
+            onClick={(e) => {
+              e.preventDefault();
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          >
+            Kembali ke atas ↑
+          </a>
         </nav>
       </footer>
     </>

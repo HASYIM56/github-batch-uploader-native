@@ -768,8 +768,16 @@ export function ExplorerRepoDetail({
                 {issues.map((iss) => (
                   <div
                     key={iss.id}
+                    role="button"
+                    tabIndex={0}
                     className="ghx-timeline-item ghx-clickable"
                     onClick={() => onOpenIssueDetail(iss)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onOpenIssueDetail(iss);
+                      }
+                    }}
                   >
                     <div className="ghx-timeline-main">
                       <div
@@ -896,14 +904,22 @@ export function ExplorerRepoDetail({
                   return (
                     <div
                       key={pr.id}
+                      role="button"
+                      tabIndex={0}
                       className="ghx-timeline-item ghx-clickable"
                       onClick={() => onOpenPullDetail(pr)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onOpenPullDetail(pr);
+                        }
+                      }}
                     >
                       <div className="ghx-timeline-main">
                         <div
                           style={{
                             color: isMerged
-                              ? '#c084fc'
+                              ? 'var(--purple-fg)'
                               : pr.state === 'open'
                                 ? 'var(--success-fg)'
                                 : 'var(--danger-fg)',

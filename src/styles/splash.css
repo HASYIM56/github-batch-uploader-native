@@ -31,6 +31,139 @@
   --sp-logo-filter: contrast(1.02);
 }
 
+:root[data-theme="crimson-oneui"] .gbu-splash-overlay {
+  --sp-bg: #080808;
+  --sp-grid: rgba(255, 255, 255, 0.03);
+  --sp-text: #f5f5f7;
+  --sp-muted: #a1a1aa;
+  --sp-plate-bg: #141417;
+  --sp-border: rgba(163, 19, 39, 0.55);
+  --sp-shadow: transparent;
+  --sp-track-bg: #18181b;
+  --sp-track-bd: rgba(163, 19, 39, 0.35);
+  --sp-bar-fg: linear-gradient(90deg, #650d18, #a31327, #be1830);
+  --sp-logo-filter: contrast(1.02);
+  background-image:
+    radial-gradient(circle at 20% 15%, rgba(163, 19, 39, 0.24), transparent 45%),
+    radial-gradient(circle at 80% 85%, rgba(101, 13, 24, 0.25), transparent 50%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: auto, auto, 64px 64px, 64px 64px;
+}
+
+:root[data-theme="crimson-oneui"] .gbu-splash-emblem {
+  border-radius: 26px;
+  border-width: 1px;
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.65), 0 0 28px rgba(163, 19, 39, 0.24);
+}
+
+:root[data-theme="crimson-oneui"] .gbu-splash-logo {
+  border-radius: 16px;
+}
+
+:root[data-theme="crimson-oneui"] .gbu-splash-title {
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+:root[data-theme="crimson-oneui"] .gbu-splash-subtitle {
+  font-family: "Inter", system-ui, sans-serif;
+  letter-spacing: 0.01em;
+}
+
+:root[data-theme="crimson-oneui"] .gbu-splash-progress-track,
+:root[data-theme="crimson-oneui"] .gbu-splash-progress-bar {
+  border-radius: 9999px;
+}
+
+:root[data-theme="noir"] .gbu-splash-overlay {
+  --sp-bg: #050507;
+  --sp-grid: rgba(255, 255, 255, 0.035);
+  --sp-text: #fafafa;
+  --sp-muted: #9ca3af;
+  --sp-plate-bg: #121215;
+  --sp-border: rgba(255, 255, 255, 0.2);
+  --sp-shadow: transparent;
+  --sp-track-bg: #16161a;
+  --sp-track-bd: rgba(255, 255, 255, 0.14);
+  --sp-bar-fg: #ffffff;
+  --sp-logo-filter: contrast(1.02);
+  background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+:root[data-theme="noir"] .gbu-splash-emblem {
+  border-radius: 18px;
+  border-width: 1px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.72);
+}
+
+:root[data-theme="noir"] .gbu-splash-logo {
+  border-radius: 12px;
+}
+
+:root[data-theme="noir"] .gbu-splash-title {
+  font-family: "Inter", system-ui, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+:root[data-theme="noir"] .gbu-splash-subtitle {
+  font-family: "Inter", system-ui, sans-serif;
+  letter-spacing: 0.01em;
+}
+
+:root[data-theme="noir"] .gbu-splash-progress-track,
+:root[data-theme="noir"] .gbu-splash-progress-bar {
+  border-radius: 9999px;
+}
+
+:root[data-theme="nocturne"] .gbu-splash-overlay {
+  --sp-bg: #050706;
+  --sp-grid: rgba(190, 207, 192, 0.045);
+  --sp-text: #e8ece7;
+  --sp-muted: #91a895;
+  --sp-plate-bg: #0e1310;
+  --sp-border: rgba(167, 187, 168, 0.38);
+  --sp-shadow: transparent;
+  --sp-track-bg: #0e1310;
+  --sp-track-bd: rgba(190, 207, 192, 0.16);
+  --sp-bar-fg: linear-gradient(90deg, #3f624b, #657d68, #91a895);
+  --sp-logo-filter: contrast(1.02);
+  background-image:
+    radial-gradient(ellipse at 78% 6%, rgba(62, 86, 66, 0.14), transparent 42%),
+    radial-gradient(ellipse at 12% 82%, rgba(36, 58, 42, 0.12), transparent 46%),
+    linear-gradient(145deg, #050706 0%, #080c09 48%, #050706 100%);
+  background-size: auto;
+}
+
+:root[data-theme="nocturne"] .gbu-splash-emblem {
+  border-radius: 24px;
+  border-width: 1px;
+  box-shadow: 0 26px 60px rgba(0, 0, 0, 0.65), 0 0 36px rgba(88, 121, 91, 0.14);
+}
+
+:root[data-theme="nocturne"] .gbu-splash-logo {
+  border-radius: 16px;
+}
+
+:root[data-theme="nocturne"] .gbu-splash-title {
+  font-family: "DM Serif Display", Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -0.03em;
+}
+
+:root[data-theme="nocturne"] .gbu-splash-subtitle {
+  font-family: "DM Sans", system-ui, sans-serif;
+  letter-spacing: 0.08em;
+}
+
+:root[data-theme="nocturne"] .gbu-splash-progress-track,
+:root[data-theme="nocturne"] .gbu-splash-progress-bar {
+  border-radius: 9999px;
+}
+
 .gbu-splash-overlay {
   position: fixed;
   inset: 0;

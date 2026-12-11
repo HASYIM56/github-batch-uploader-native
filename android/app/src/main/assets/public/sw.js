@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gbu-offline-assets-v2';
+const CACHE_NAME = 'gbu-offline-assets-v4';
 
 const PRECACHE_FONTS = [
   '/assets/brand/H56.jpg',
@@ -9,6 +9,12 @@ const PRECACHE_FONTS = [
   '/fonts/space-mono/space-mono-latin-700.woff2',
   '/fonts/space-mono/space-mono-latin-400-italic.woff2',
   '/fonts/space-mono/space-mono-latin-700-italic.woff2',
+  '/fonts/plus-jakarta-sans/plus-jakarta-sans-latin.woff2',
+  '/fonts/inter/inter-latin.woff2',
+  '/fonts/dm-sans/dm-sans-latin.woff2',
+  '/fonts/dm-serif-display/dm-serif-display-latin-400.woff2',
+  '/fonts/dm-serif-display/dm-serif-display-latin-400-italic.woff2',
+  '/fonts/italianno/italianno-latin.woff2',
 ];
 
 self.addEventListener('install', (event) => {

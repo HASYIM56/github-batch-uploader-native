@@ -1,0 +1,345 @@
+name: GitHub Batch Uploader C# (.NET MAUI Android)
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_id:
+        description: 'Android Application ID'
+        required: false
+        default: 'com.hasyim56.batchuploader.maui'
+      version_name:
+        description: 'Application Display Version'
+        required: false
+        default: '1.0.0'
+      publish_release:
+        description: 'Publish GitHub Release with APK & AAB artifacts'
+        type: boolean
+        required: false
+        default: false
+  push:
+    branches: [main]
+    paths:
+      - 'dotnet-maui-android/**'
+      - 'dotnet-octokit-provider/**'
+      - '.github/workflows/github-batch-uploader-CSharp.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'dotnet-maui-android/**'
+      - 'dotnet-octokit-provider/**'
+      - '.github/workflows/github-batch-uploader-CSharp.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-and-test:
+    name: Validate C#, XAML, YAML, Security & Unit Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Validate Workflow YAML & Project XML/XAML Syntax
+        run: |
+          set -euo pipefail
+          python3 - << 'PY'
+          import os, re, xml.etree.ElementTree as ET
+
+          # Validate all XAML, XML, and csproj files under dotnet-maui-android
+          xml_errors = []
+          bad_res_names = []
+          for root, _, files in os.walk("dotnet-maui-android"):
+              for fn in files:
+                  full = os.path.join(root, fn)
+                  if fn.endswith((".xml", ".xaml", ".csproj")):
+                      try:
+                          ET.parse(full)
+                      except Exception as exc:
+                          xml_errors.append(f"{full}: {exc}")
+                  if f"{os.sep}Resources{os.sep}" in full and not full.endswith(".xaml"):
+                      base = fn.lower()
+                      if fn != base or not re.match(r"^[a-z0-9_.]+$", fn):
+                          bad_res_names.append(full)
+
+          if xml_errors:
+              raise SystemExit("XML/XAML errors:\n" + "\n".join(xml_errors))
+          if bad_res_names:
+              raise SystemExit("Invalid Android resource names:\n" + "\n".join(bad_res_names))
+          print("All XML, XAML, csproj, and Android resource names validated successfully.")
+          PY
+
+      - name: Secret & Credential Exposure Audit
+        run: |
+          set -euo pipefail
+          if grep -rnE 'ghp_[A-Za-z0-9_]{12,}|github_pat_[A-Za-z0-9_]{12,}' dotnet-maui-android .github/workflows/github-batch-uploader-CSharp.yml; then
+            echo "ERROR: Hardcoded GitHub Personal Access Token detected!" >&2
+            exit 1
+          fi
+          echo "Secret exposure audit passed."
+
+      - name: Setup .NET 8 & 10 SDKs
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Restore, Static Analysis & NuGet Security Audit
+        run: |
+          set -euo pipefail
+          dotnet restore dotnet-maui-android/tests/Hasyim56.BatchUploader.Maui.Tests/Hasyim56.BatchUploader.Maui.Tests.csproj
+          dotnet build dotnet-maui-android/tests/Hasyim56.BatchUploader.Maui.Tests/Hasyim56.BatchUploader.Maui.Tests.csproj \
+            --configuration Release \
+            --no-restore \
+            -p:AnalysisLevel=latest \
+            -p:EnableNETAnalyzers=true
+          dotnet restore dotnet-octokit-provider/OctokitBatchUploader.Tests/OctokitBatchUploader.Tests.csproj
+          dotnet build dotnet-octokit-provider/OctokitBatchUploader.Tests/OctokitBatchUploader.Tests.csproj \
+            --configuration Release \
+            --no-restore \
+            -p:AnalysisLevel=latest \
+            -p:EnableNETAnalyzers=true
+          echo "=== NuGet Vulnerability Audit ==="
+          dotnet list dotnet-maui-android/tests/Hasyim56.BatchUploader.Maui.Tests/Hasyim56.BatchUploader.Maui.Tests.csproj package --vulnerable --include-transitive
+          dotnet list dotnet-octokit-provider/OctokitBatchUploader.Tests/OctokitBatchUploader.Tests.csproj package --vulnerable --include-transitive
+
+      - name: Run C# Unit Tests (MAUI Core & Octokit.NET Provider)
+        run: |
+          set -euo pipefail
+          dotnet test dotnet-octokit-provider/OctokitBatchUploader.Tests/OctokitBatchUploader.Tests.csproj \
+            --configuration Release \
+            --no-build \
+            --verbosity normal
+          dotnet test dotnet-maui-android/tests/Hasyim56.BatchUploader.Maui.Tests/Hasyim56.BatchUploader.Maui.Tests.csproj \
+            --configuration Release \
+            --no-build \
+            --verbosity normal
+
+  build-maui-android:
+    name: Build .NET MAUI Android APK & AAB (.NET 10 LTS)
+    needs: validate-and-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 LTS SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Setup Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Android SDK & Accept Licenses
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1)"
+          if [ ! -x "$SDKMANAGER" ]; then
+            echo "ERROR: sdkmanager not found under $SDK_ROOT" >&2
+            exit 1
+          fi
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-35" "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0"
+
+      - name: Install .NET 10 MAUI Android Workload
+        working-directory: dotnet-maui-android
+        run: |
+          set -euo pipefail
+          dotnet --version
+          dotnet workload install maui-android --skip-sign-check
+          dotnet workload list
+
+      - name: Restore & Compile MAUI Android Project (.NET 10)
+        working-directory: dotnet-maui-android
+        env:
+          INPUT_APP_ID: ${{ github.event.inputs.app_id || 'com.hasyim56.batchuploader.maui' }}
+          INPUT_VERSION_NAME: ${{ github.event.inputs.version_name || '1.0.0' }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          MAUI_CSPROJ="src/Hasyim56.BatchUploader.Maui/Hasyim56.BatchUploader.Maui.csproj"
+          dotnet restore "$MAUI_CSPROJ"
+          dotnet build "$MAUI_CSPROJ" -t:InstallAndroidDependencies -f net10.0-android \
+            -p:AcceptAndroidSdkLicenses=True \
+            -p:AndroidSdkDirectory="$ANDROID_HOME" \
+            -p:JavaSdkDirectory="$JAVA_HOME"
+
+          SIGN_ARGS=()
+          if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ] && [ -n "${ANDROID_KEYSTORE_PASSWORD:-}" ] && [ -n "${ANDROID_KEY_ALIAS:-}" ] && [ -n "${ANDROID_KEY_PASSWORD:-}" ]; then
+            KS_FILE="$RUNNER_TEMP/maui-release.keystore"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$KS_FILE"
+            SIGN_ARGS+=(
+              "-p:AndroidKeyStore=true"
+              "-p:AndroidSigningKeyStore=$KS_FILE"
+              "-p:AndroidSigningStorePass=$ANDROID_KEYSTORE_PASSWORD"
+              "-p:AndroidSigningKeyAlias=$ANDROID_KEY_ALIAS"
+              "-p:AndroidSigningKeyPass=$ANDROID_KEY_PASSWORD"
+            )
+          fi
+
+          dotnet build "$MAUI_CSPROJ" \
+            -f net10.0-android \
+            -c Debug \
+            -p:AndroidSdkDirectory="$ANDROID_HOME" \
+            -p:JavaSdkDirectory="$JAVA_HOME" \
+            -p:AnalysisLevel=latest \
+            -p:EnableNETAnalyzers=true
+
+          dotnet restore "$MAUI_CSPROJ" -p:Configuration=Release
+
+          dotnet publish "$MAUI_CSPROJ" \
+            -f net10.0-android \
+            -c Release \
+            --no-restore \
+            -p:ApplicationId="$INPUT_APP_ID" \
+            -p:ApplicationDisplayVersion="$INPUT_VERSION_NAME" \
+            -p:ApplicationVersion="${{ github.run_number }}" \
+            -p:AndroidPackageFormat=apk \
+            -p:AndroidSdkDirectory="$ANDROID_HOME" \
+            -p:JavaSdkDirectory="$JAVA_HOME" \
+            -o "$RUNNER_TEMP/maui-apk" \
+            ${SIGN_ARGS[@]+"${SIGN_ARGS[@]}"}
+
+          dotnet publish "$MAUI_CSPROJ" \
+            -f net10.0-android \
+            -c Release \
+            --no-restore \
+            -p:ApplicationId="$INPUT_APP_ID" \
+            -p:ApplicationDisplayVersion="$INPUT_VERSION_NAME" \
+            -p:ApplicationVersion="${{ github.run_number }}" \
+            -p:AndroidPackageFormat=aab \
+            -p:AndroidSdkDirectory="$ANDROID_HOME" \
+            -p:JavaSdkDirectory="$JAVA_HOME" \
+            -o "$RUNNER_TEMP/maui-aab" \
+            ${SIGN_ARGS[@]+"${SIGN_ARGS[@]}"}
+
+          OUT_DIR="$GITHUB_WORKSPACE/artifacts/maui-android"
+          mkdir -p "$OUT_DIR"
+          find "$RUNNER_TEMP/maui-apk" -name '*.apk' -exec cp {} "$OUT_DIR/" \;
+          find "$RUNNER_TEMP/maui-aab" -name '*.aab' -exec cp {} "$OUT_DIR/" \;
+          ls -lh "$OUT_DIR/"
+
+      - name: Validate APK & AAB Artifacts (Manifest, ABIs, H56 Icons, Biometric Permissions)
+        working-directory: artifacts/maui-android
+        env:
+          INPUT_APP_ID: ${{ github.event.inputs.app_id || 'com.hasyim56.batchuploader.maui' }}
+        run: |
+          set -euo pipefail
+          APK_FILE="$(find . -maxdepth 1 -name '*-Signed.apk' | head -n 1)"
+          if [ -z "$APK_FILE" ]; then
+            APK_FILE="$(find . -maxdepth 1 -name '*.apk' | head -n 1)"
+          fi
+          AAB_FILE="$(find . -maxdepth 1 -name '*-Signed.aab' | head -n 1)"
+          if [ -z "$AAB_FILE" ]; then
+            AAB_FILE="$(find . -maxdepth 1 -name '*.aab' | head -n 1)"
+          fi
+
+          [ -f "$APK_FILE" ] && [ -s "$APK_FILE" ]
+          [ -f "$AAB_FILE" ] && [ -s "$AAB_FILE" ]
+          APK_BYTES="$(stat -c%s "$APK_FILE")"
+          AAB_BYTES="$(stat -c%s "$AAB_FILE")"
+          echo "Validated APK: $APK_FILE ($APK_BYTES bytes)"
+          echo "Validated AAB: $AAB_FILE ($AAB_BYTES bytes)"
+          [ "$APK_BYTES" -gt 5000000 ]
+          [ "$AAB_BYTES" -gt 5000000 ]
+
+          AAPT2="$(find "$ANDROID_HOME/build-tools" -name aapt2 -type f | sort -V | tail -n 1)"
+          "$AAPT2" dump badging "$APK_FILE" | tee aapt2-badging.txt
+          grep -q "package: name='$INPUT_APP_ID'" aapt2-badging.txt
+          grep -q "android.permission.USE_BIOMETRIC" aapt2-badging.txt
+          grep -q "android.permission.USE_FINGERPRINT" aapt2-badging.txt
+
+          echo "=== Verifying ABIs & H56 Icons inside APK ==="
+          unzip -l "$APK_FILE" | grep -E 'lib/(arm64-v8a|armeabi-v7a|x86_64)/' | head -n 20
+          unzip -l "$APK_FILE" | grep -q 'lib/arm64-v8a/'
+          unzip -l "$APK_FILE" | grep -q 'lib/armeabi-v7a/'
+          unzip -l "$APK_FILE" | grep -q 'res/mipmap-'
+
+          echo "=== Verifying AndroidX Biometric in DEX / AAB ==="
+          unzip -l "$APK_FILE" | grep -q 'classes.*\.dex'
+          unzip -l "$AAB_FILE" | grep -q 'base/manifest/AndroidManifest.xml'
+          unzip -l "$AAB_FILE" | grep -q 'base/res/mipmap-'
+
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          if [ -x "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs "$APK_FILE"
+          fi
+          rm -f aapt2-badging.txt
+
+      - name: Upload .NET MAUI Android APK & AAB Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: maui-android-release-artifacts
+          path: |
+            artifacts/maui-android/*.apk
+            artifacts/maui-android/*.aab
+          if-no-files-found: error
+          retention-days: 14
+
+  publish-github-release:
+    name: Publish .NET MAUI Android GitHub Release
+    needs: [validate-and-test, build-maui-android]
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download Built APK & AAB Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: maui-android-release-artifacts
+          path: release-assets
+
+      - name: Prepare Release Metadata
+        id: meta
+        env:
+          RAW_VER: ${{ github.event.inputs.version_name || '1.0.0' }}
+        run: |
+          set -euo pipefail
+          SAFE_VER="$(printf '%s' "$RAW_VER" | tr -cd 'A-Za-z0-9._-')"
+          if [ -z "$SAFE_VER" ]; then SAFE_VER="1.0.0"; fi
+          TAG="maui-v${SAFE_VER}-b${GITHUB_RUN_NUMBER}-${GITHUB_SHA::7}"
+          echo "tag_name=$TAG" >> "$GITHUB_OUTPUT"
+          echo "release_name=GitHub Batch Uploader (.NET MAUI C#) v${SAFE_VER}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: ${{ steps.meta.outputs.tag_name }}
+          name: ${{ steps.meta.outputs.release_name }}
+          body: |
+            Automated .NET 10 LTS MAUI Android C# build integrating existing Octokit.NET provider (`dotnet-octokit-provider`).
+            - Build Run: #${{ github.run_number }}
+            - Commit: `${{ github.sha }}`
+          draft: false
+          prerelease: false
+          make_latest: false
+          fail_on_unmatched_files: true
+          files: |
+            release-assets/*.apk
+            release-assets/*.aab

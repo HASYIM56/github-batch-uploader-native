@@ -1,6 +1,5 @@
 apply plugin: 'com.android.application'
-apply plugin: 'kotlin-android'
-apply plugin: 'kotlin-kapt'
+apply plugin: 'com.android.legacy-kapt'
 
 def configuredAppId = project.findProperty("APP_ID") ?: System.getenv("ANDROID_APP_ID") ?: "com.hasyim56.batchuploader"
 def configuredVersionCode = (project.findProperty("APP_VERSION_CODE") ?: System.getenv("ANDROID_VERSION_CODE") ?: "1").toInteger()
@@ -66,18 +65,8 @@ android {
         targetCompatibility JavaVersion.VERSION_21
     }
 
-    kotlinOptions {
-        jvmTarget = '21'
-    }
-
     buildFeatures {
         buildConfig true
-    }
-}
-
-repositories {
-    flatDir {
-        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
     }
 }
 
@@ -88,36 +77,59 @@ dependencies {
     implementation "androidx.activity:activity-ktx:$androidxActivityVersion"
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
-    implementation "androidx.documentfile:documentfile:1.0.1"
+    implementation "androidx.documentfile:documentfile:1.1.0"
 
     // Kotlin Coroutines
-    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1"
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2"
 
     // Room Persistent Task Queue
-    def roomVersion = "2.6.1"
+    def roomVersion = "2.8.5"
     implementation "androidx.room:room-runtime:$roomVersion"
     implementation "androidx.room:room-ktx:$roomVersion"
     kapt "androidx.room:room-compiler:$roomVersion"
 
     // WorkManager for constrained & recoverable background execution
-    implementation "androidx.work:work-runtime-ktx:2.9.1"
+    implementation "androidx.work:work-runtime-ktx:2.11.0"
 
     // OkHttp for streaming GitHub REST API uploads
     implementation "com.squareup.okhttp3:okhttp:4.12.0"
 
     // AndroidX Security Crypto for EncryptedSharedPreferences (PAT storage)
-    implementation "androidx.security:security-crypto:1.1.0-alpha06"
+    implementation "androidx.security:security-crypto:1.1.0"
+
+    // AndroidX BiometricPrompt & BiometricManager (Official Android Biometric API)
+    implementation "androidx.biometric:biometric:1.1.0"
+
+    // Go Local Database Engine (gomobile bind AAR output when compiled)
+    def goBiometricAar = file('libs/biometricdb.aar')
+    if (goBiometricAar.exists()) {
+        implementation files('libs/biometricdb.aar')
+    }
 
     implementation project(':capacitor-android')
-    implementation project(':capacitor-cordova-android-plugins')
 
     testImplementation "junit:junit:$junitVersion"
-    testImplementation "org.json:json:20240303"
+    testImplementation "org.json:json:20250517"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
 }
 
 apply from: 'capacitor.build.gradle'
+
+// Serialize kapt tasks so concurrent workers never corrupt exported Room schema JSON
+tasks.matching { it.name == 'kaptDebugUnitTestKotlin' }.configureEach {
+    mustRunAfter(tasks.matching { it.name == 'kaptDebugKotlin' })
+}
+tasks.matching { it.name == 'kaptReleaseKotlin' }.configureEach {
+    mustRunAfter(tasks.matching {
+        it.name == 'kaptDebugKotlin' || it.name == 'kaptDebugUnitTestKotlin'
+    })
+}
+tasks.matching { it.name == 'kaptReleaseUnitTestKotlin' }.configureEach {
+    mustRunAfter(tasks.matching {
+        it.name == 'kaptDebugKotlin' || it.name == 'kaptDebugUnitTestKotlin' || it.name == 'kaptReleaseKotlin'
+    })
+}
 
 try {
     def servicesJSON = file('google-services.json')

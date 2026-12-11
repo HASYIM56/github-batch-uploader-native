@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "generatedFor": "GitHub Batch Folder Uploader Pro",
   "offlineReady": true,
   "families": [
@@ -64,6 +64,95 @@
         { "subset": "latin-700-italic", "file": "space-mono/space-mono-latin-700-italic.woff2" },
         { "subset": "latin-ext-700-italic", "file": "space-mono/space-mono-latin-ext-700-italic.woff2" },
         { "subset": "vietnamese-700-italic", "file": "space-mono/space-mono-vietnamese-700-italic.woff2" }
+      ]
+    },
+    {
+      "family": "Plus Jakarta Sans",
+      "cssVariable": "--f-jakarta",
+      "fallbackStack": "system-ui, -apple-system, sans-serif",
+      "androidResFont": "@font/plus_jakarta_sans",
+      "androidAssetDir": "fonts/plus-jakarta-sans",
+      "variants": [
+        { "weight": 400, "style": "normal", "ttf": "plus-jakarta-sans/plus-jakarta-sans-400.ttf", "res": "plus_jakarta_sans_regular" },
+        { "weight": 500, "style": "normal", "ttf": "plus-jakarta-sans/plus-jakarta-sans-500.ttf", "res": "plus_jakarta_sans_medium" },
+        { "weight": 600, "style": "normal", "ttf": "plus-jakarta-sans/plus-jakarta-sans-600.ttf", "res": "plus_jakarta_sans_semibold" },
+        { "weight": 700, "style": "normal", "ttf": "plus-jakarta-sans/plus-jakarta-sans-700.ttf", "res": "plus_jakarta_sans_bold" },
+        { "weight": 800, "style": "normal", "ttf": "plus-jakarta-sans/plus-jakarta-sans-800.ttf", "res": "plus_jakarta_sans_extrabold" }
+      ],
+      "woff2Subsets": [
+        { "subset": "latin", "file": "plus-jakarta-sans/plus-jakarta-sans-latin.woff2" },
+        { "subset": "latin-ext", "file": "plus-jakarta-sans/plus-jakarta-sans-latin-ext.woff2" },
+        { "subset": "vietnamese", "file": "plus-jakarta-sans/plus-jakarta-sans-vietnamese.woff2" },
+        { "subset": "cyrillic-ext", "file": "plus-jakarta-sans/plus-jakarta-sans-cyrillic-ext.woff2" }
+      ]
+    },
+    {
+      "family": "Inter",
+      "cssVariable": "--f-inter",
+      "fallbackStack": "-apple-system, BlinkMacSystemFont, sans-serif",
+      "androidResFont": "@font/inter",
+      "androidAssetDir": "fonts/inter",
+      "variants": [
+        { "weight": 400, "style": "normal", "ttf": "inter/inter-400.ttf", "res": "inter_regular" },
+        { "weight": 500, "style": "normal", "ttf": "inter/inter-500.ttf", "res": "inter_medium" },
+        { "weight": 600, "style": "normal", "ttf": "inter/inter-600.ttf", "res": "inter_semibold" },
+        { "weight": 700, "style": "normal", "ttf": "inter/inter-700.ttf", "res": "inter_bold" }
+      ],
+      "woff2Subsets": [
+        { "subset": "latin", "file": "inter/inter-latin.woff2" },
+        { "subset": "latin-ext", "file": "inter/inter-latin-ext.woff2" },
+        { "subset": "vietnamese", "file": "inter/inter-vietnamese.woff2" },
+        { "subset": "cyrillic", "file": "inter/inter-cyrillic.woff2" },
+        { "subset": "cyrillic-ext", "file": "inter/inter-cyrillic-ext.woff2" }
+      ]
+    },
+    {
+      "family": "DM Sans",
+      "cssVariable": "--f-dm-sans",
+      "fallbackStack": "system-ui, -apple-system, sans-serif",
+      "androidResFont": "@font/dm_sans",
+      "androidAssetDir": "fonts/dm-sans",
+      "variants": [
+        { "weight": 400, "style": "normal", "ttf": "dm-sans/dm-sans-400.ttf", "res": "dm_sans_regular" },
+        { "weight": 500, "style": "normal", "ttf": "dm-sans/dm-sans-500.ttf", "res": "dm_sans_medium" },
+        { "weight": 600, "style": "normal", "ttf": "dm-sans/dm-sans-600.ttf", "res": "dm_sans_semibold" },
+        { "weight": 700, "style": "normal", "ttf": "dm-sans/dm-sans-700.ttf", "res": "dm_sans_bold" }
+      ],
+      "woff2Subsets": [
+        { "subset": "latin", "file": "dm-sans/dm-sans-latin.woff2" },
+        { "subset": "latin-ext", "file": "dm-sans/dm-sans-latin-ext.woff2" }
+      ]
+    },
+    {
+      "family": "DM Serif Display",
+      "cssVariable": "--f-dm-serif",
+      "fallbackStack": "Georgia, serif",
+      "androidResFont": "@font/dm_serif_display",
+      "androidAssetDir": "fonts/dm-serif-display",
+      "variants": [
+        { "weight": 400, "style": "normal", "ttf": "dm-serif-display/dm-serif-display-400.ttf", "res": "dm_serif_display_regular" },
+        { "weight": 400, "style": "italic", "ttf": "dm-serif-display/dm-serif-display-400-italic.ttf", "res": "dm_serif_display_italic" }
+      ],
+      "woff2Subsets": [
+        { "subset": "latin-400", "file": "dm-serif-display/dm-serif-display-latin-400.woff2" },
+        { "subset": "latin-ext-400", "file": "dm-serif-display/dm-serif-display-latin-ext-400.woff2" },
+        { "subset": "latin-400-italic", "file": "dm-serif-display/dm-serif-display-latin-400-italic.woff2" },
+        { "subset": "latin-ext-400-italic", "file": "dm-serif-display/dm-serif-display-latin-ext-400-italic.woff2" }
+      ]
+    },
+    {
+      "family": "Italianno",
+      "cssVariable": "--f-script",
+      "fallbackStack": "cursive",
+      "androidResFont": "@font/italianno",
+      "androidAssetDir": "fonts/italianno",
+      "variants": [
+        { "weight": 400, "style": "normal", "ttf": "italianno/italianno-400.ttf", "res": "italianno_regular" }
+      ],
+      "woff2Subsets": [
+        { "subset": "latin", "file": "italianno/italianno-latin.woff2" },
+        { "subset": "latin-ext", "file": "italianno/italianno-latin-ext.woff2" },
+        { "subset": "vietnamese", "file": "italianno/italianno-vietnamese.woff2" }
       ]
     }
   ]

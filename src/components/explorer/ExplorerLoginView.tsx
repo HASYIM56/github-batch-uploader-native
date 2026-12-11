@@ -60,7 +60,7 @@ export function ExplorerLoginView({
             </div>
             <div>
               <h2 className="ghx-login-heading">GitHub Explorer</h2>
-              <p className="ghx-login-sub">H56 Repository Explorer &amp; Manager</p>
+              <p className="ghx-login-sub">GitHub Repository Explorer &amp; Manager</p>
             </div>
           </div>
 

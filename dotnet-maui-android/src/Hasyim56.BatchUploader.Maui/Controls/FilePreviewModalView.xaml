@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView
+    x:Class="Hasyim56.BatchUploader.Maui.Controls.FilePreviewModalView"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:Hasyim56.BatchUploader.Maui.Core.ViewModels;assembly=Hasyim56.BatchUploader.Maui.Core"
+    x:DataType="vm:MainShellViewModel"
+    IsVisible="{Binding IsFilePreviewOpen}">
+
+    <Grid BackgroundColor="#D9050706" Padding="14,24">
+        <Border
+            VerticalOptions="Center"
+            HorizontalOptions="Center"
+            MaximumWidthRequest="580"
+            Style="{StaticResource SurfaceCardBorder}">
+            <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <VerticalStackLayout Spacing="2">
+                        <Label Text="PRATINJAU FILE ANTREAN" Style="{StaticResource EyebrowLabel}" />
+                        <Label Text="{Binding PreviewFile.FinalPath}" Style="{StaticResource MonoCodeLabel}" LineBreakMode="MiddleTruncation" />
+                    </VerticalStackLayout>
+                    <Button
+                        Grid.Column="1"
+                        Text="×"
+                        Style="{StaticResource GhostCompactButton}"
+                        Command="{Binding CloseFilePreviewCommand}" />
+                </Grid>
+
+                <ScrollView Grid.Row="1" MaximumHeightRequest="380">
+                    <VerticalStackLayout Spacing="10">
+                        <Image
+                            Source="{Binding PreviewImagePath}"
+                            Aspect="AspectFit"
+                            MaximumHeightRequest="320"
+                            IsVisible="{Binding PreviewImagePath, Converter={StaticResource StringNotEmptyConverter}}" />
+
+                        <Border Style="{StaticResource ElevatedCardBorder}" IsVisible="{Binding PreviewTooLarge}">
+                            <Label Text="File melebihi batas pratinjau cepat 256 KB — siap diunggah lewat Octokit.NET streaming." Style="{StaticResource MutedCaptionLabel}" />
+                        </Border>
+
+                        <Border Style="{StaticResource ElevatedCardBorder}" IsVisible="{Binding PreviewIsBinary}">
+                            <Label Text="Konten biner — pratinjau teks dinonaktifkan agar memori tetap O(1)." Style="{StaticResource MutedCaptionLabel}" />
+                        </Border>
+
+                        <Border
+                            Style="{StaticResource ElevatedCardBorder}"
+                            IsVisible="{Binding PreviewTextContent, Converter={StaticResource StringNotEmptyConverter}}">
+                            <Label
+                                Text="{Binding PreviewTextContent}"
+                                Style="{StaticResource MonoCodeLabel}"
+                                FontSize="11" />
+                        </Border>
+                    </VerticalStackLayout>
+                </ScrollView>
+
+                <Button
+                    Grid.Row="2"
+                    Text="Tutup Pratinjau"
+                    Style="{StaticResource SecondaryActionButton}"
+                    Command="{Binding CloseFilePreviewCommand}" />
+            </Grid>
+        </Border>
+    </Grid>
+</ContentView>

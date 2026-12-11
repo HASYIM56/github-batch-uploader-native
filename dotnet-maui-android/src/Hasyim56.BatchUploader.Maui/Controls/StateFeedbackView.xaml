@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:Hasyim56.BatchUploader.Maui.Controls"
+    x:Class="Hasyim56.BatchUploader.Maui.Controls.StateFeedbackView"
+    x:DataType="controls:StateFeedbackView"
+    x:Name="Self">
+    <VerticalStackLayout Spacing="10">
+        <!-- Loading State -->
+        <Border
+            IsVisible="{Binding IsLoading, Source={x:Reference Self}}"
+            Style="{StaticResource ElevatedCardBorder}">
+            <HorizontalStackLayout Spacing="12" HorizontalOptions="Center">
+                <ActivityIndicator
+                    IsRunning="{Binding IsLoading, Source={x:Reference Self}}"
+                    Color="{DynamicResource AppAccentColor}" />
+                <Label
+                    Text="Memuat data..."
+                    Style="{StaticResource BodyLabel}"
+                    VerticalTextAlignment="Center" />
+            </HorizontalStackLayout>
+        </Border>
+
+        <!-- Error State -->
+        <Border
+            IsVisible="{Binding HasError, Source={x:Reference Self}}"
+            BackgroundColor="{DynamicResource AppSurfaceElevatedColor}"
+            Stroke="{DynamicResource AppErrBrush}"
+            StrokeThickness="1"
+            Padding="14">
+            <Border.StrokeShape>
+                <RoundRectangle CornerRadius="{DynamicResource AppInputCornerRadius}" />
+            </Border.StrokeShape>
+            <VerticalStackLayout Spacing="6">
+                <Label
+                    Text="Terjadi Kesalahan"
+                    Style="{StaticResource BodyBoldLabel}"
+                    TextColor="{DynamicResource AppErrColor}" />
+                <Label
+                    Text="{Binding ErrorMessage, Source={x:Reference Self}}"
+                    Style="{StaticResource BodyLabel}" />
+            </VerticalStackLayout>
+        </Border>
+
+        <!-- Empty State -->
+        <Border
+            IsVisible="{Binding IsEmpty, Source={x:Reference Self}}"
+            Style="{StaticResource ElevatedCardBorder}">
+            <VerticalStackLayout Spacing="8" HorizontalOptions="Center" Padding="10">
+                <Image
+                    Source="{Binding EmptyIllustration, Source={x:Reference Self}}"
+                    HeightRequest="76"
+                    HorizontalOptions="Center" />
+                <Label
+                    Text="{Binding EmptyMessage, Source={x:Reference Self}}"
+                    Style="{StaticResource MutedCaptionLabel}"
+                    HorizontalTextAlignment="Center" />
+            </VerticalStackLayout>
+        </Border>
+    </VerticalStackLayout>
+</ContentView>

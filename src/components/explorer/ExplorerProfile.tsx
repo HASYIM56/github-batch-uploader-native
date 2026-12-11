@@ -154,7 +154,7 @@ export function ExplorerProfile({
                 className="ghx-vis-fill"
                 style={{
                   width: `${pctRemain}%`,
-                  background: 'linear-gradient(90deg, #ffffff, #a1a1aa)',
+                  background: 'var(--ghx-bar-gradient, var(--acc))',
                 }}
               />
             </div>

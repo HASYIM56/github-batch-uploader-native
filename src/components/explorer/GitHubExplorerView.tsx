@@ -684,7 +684,7 @@ export function GitHubExplorerView({
             </div>
             <div className="ghx-brand-text">
               <span className="ghx-brand-title">GitHub Explorer</span>
-              <span className="ghx-brand-subtitle">H56 Repo Manager</span>
+              <span className="ghx-brand-subtitle">Repository &amp; Branch Manager</span>
             </div>
           </div>
           <button
@@ -702,9 +702,11 @@ export function GitHubExplorerView({
           <button
             type="button"
             className={`ghx-nav-item ${currentRoute === 'dashboard' ? 'active' : ''}`}
+            aria-current={currentRoute === 'dashboard' ? 'page' : undefined}
             onClick={() => {
               setMobileDrawerOpen(false);
               setCurrentRoute('dashboard');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
           >
             <LayoutDashboard size={18} />
@@ -714,9 +716,11 @@ export function GitHubExplorerView({
           <button
             type="button"
             className={`ghx-nav-item ${currentRoute === 'repos' ? 'active' : ''}`}
+            aria-current={currentRoute === 'repos' ? 'page' : undefined}
             onClick={() => {
               setMobileDrawerOpen(false);
               setCurrentRoute('repos');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
           >
             <BookOpen size={18} />
@@ -727,9 +731,11 @@ export function GitHubExplorerView({
           <button
             type="button"
             className={`ghx-nav-item ${currentRoute === 'explorer' ? 'active' : ''}`}
+            aria-current={currentRoute === 'explorer' ? 'page' : undefined}
             onClick={() => {
               setMobileDrawerOpen(false);
               setCurrentRoute('explorer');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
           >
             <Code2 size={18} />
@@ -739,9 +745,11 @@ export function GitHubExplorerView({
           <button
             type="button"
             className={`ghx-nav-item ${currentRoute === 'profile' ? 'active' : ''}`}
+            aria-current={currentRoute === 'profile' ? 'page' : undefined}
             onClick={() => {
               setMobileDrawerOpen(false);
               setCurrentRoute('profile');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
           >
             <User size={18} />
@@ -833,6 +841,7 @@ export function GitHubExplorerView({
                   setFilters((prev) => ({ ...prev, query, page: 1 }));
                 }}
                 placeholder="Cari cepat repository..."
+                aria-label="Cari cepat repository"
               />
             </div>
 

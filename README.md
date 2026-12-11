@@ -88,34 +88,3 @@ npm install
 npm run dev
 # Aplikasi berjalan di http://localhost:3000
 ```
-# Galeri Screenshot
-
-Berikut adalah 9  screenshot preview gitgub batch uploader yang tersimpan di dalam folder `gallery`:
-
-### Screenshot 1
-![Screenshot 1](gallery/1.jpg)
-
-### Screenshot 2
-![Screenshot 2](gallery/2.jpg)
-
-### Screenshot 3
-![Screenshot 3](gallery/3.jpg)
-
-### Screenshot 4
-![Screenshot 4](gallery/4.jpg)
-
-### Screenshot 5
-![Screenshot 5](gallery/5.jpg)
-
-### Screenshot 6
-![Screenshot 6](gallery/6.jpg)
-
-### Screenshot 7
-![Screenshot 7](gallery/7.jpg)
-
-### Screenshot 8
-![Screenshot 8](gallery/8.jpg)
-
-### Screenshot 9
-![Screenshot 9](gallery/9.jpg)
-

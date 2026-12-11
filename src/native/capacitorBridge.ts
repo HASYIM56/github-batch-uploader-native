@@ -3,7 +3,9 @@ import { App as CapacitorApp } from '@capacitor/app';
 import { Network } from '@capacitor/network';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { SplashScreen } from '@capacitor/splash-screen';
+import { getThemeDefinition, readStoredTheme } from '../core/themes';
 import type {
+  AppThemeId,
   BackgroundSyncPolicy,
   BackgroundTask,
   BatterySnapshot,
@@ -60,6 +62,36 @@ export interface NativeLogEvent {
   type: LogLevel;
 }
 
+export interface NotificationDiagnostics {
+  sdkInt: number;
+  postNotificationsGranted: boolean;
+  areNotificationsEnabled: boolean;
+  alertsChannelImportance: number;
+  statusChannelImportance: number;
+  progressChannelImportance: number;
+  dndActive: boolean;
+  ignoringBatteryOptimizations: boolean;
+  headsUpReady: boolean;
+  statusSummary: string;
+  alertsChannelId: string;
+  statusChannelId: string;
+  progressChannelId: string;
+  manufacturer: string;
+}
+
+export interface NotificationPermissionResult extends NotificationDiagnostics {
+  granted: boolean;
+  openSettingsRecommended: boolean;
+}
+
+export interface NotificationOpenedEvent {
+  taskId: string;
+  targetTab: 'workspace' | 'history' | string;
+  eventType: string;
+  commitSha?: string;
+  commitUrl?: string;
+}
+
 export interface BatchUploaderNativePlugin {
   savePatSecure(options: { token: string }): Promise<{ saved: boolean }>;
   getPatStatus(): Promise<{ hasToken: boolean; maskedPreview: string }>;
@@ -111,7 +143,20 @@ export interface BatchUploaderNativePlugin {
     content: string;
   }): Promise<{ saved: boolean; uri?: string }>;
   notifyAppReady(): Promise<{ dismissed: boolean }>;
-  setThemePreference(options: { theme: 'dark' | 'light' }): Promise<{ ok: boolean }>;
+  setThemePreference(options: { theme: AppThemeId }): Promise<{ ok: boolean }>;
+  getNotificationDiagnostics(): Promise<NotificationDiagnostics>;
+  requestNotificationPermission(): Promise<NotificationPermissionResult>;
+  openNotificationSettings(options?: {
+    channelId?: string;
+  }): Promise<NotificationDiagnostics>;
+  openBatteryOptimizationSettings(): Promise<NotificationDiagnostics>;
+  sendTestHeadsUpNotification(): Promise<{
+    sent: boolean;
+    diagnostics: NotificationDiagnostics;
+  }>;
+  getPendingNotificationAction(): Promise<
+    NotificationOpenedEvent & { hasPending: boolean }
+  >;
   addListener(
     eventName: 'taskProgress',
     listenerFunc: (event: NativeTaskEvent) => void
@@ -124,6 +169,10 @@ export interface BatchUploaderNativePlugin {
     eventName: 'logEvent',
     listenerFunc: (event: NativeLogEvent) => void
   ): Promise<PluginListenerHandle>;
+  addListener(
+    eventName: 'notificationOpened',
+    listenerFunc: (event: NotificationOpenedEvent) => void
+  ): Promise<PluginListenerHandle>;
 }
 
 export const BatchUploaderNative = registerPlugin<BatchUploaderNativePlugin>(
@@ -134,41 +183,24 @@ export function isNativeAndroid(): boolean {
   return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
 }
 
-export function resolvePreferredTheme(): 'dark' | 'light' {
-  try {
-    const saved =
-      typeof localStorage !== 'undefined'
-        ? localStorage.getItem('ex8-theme')
-        : null;
-    if (saved === 'light' || saved === 'dark') {
-      return saved;
-    }
-    if (
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-color-scheme: light)').matches
-    ) {
-      return 'light';
-    }
-  } catch {
-    // Fallback to dark
-  }
-  return 'dark';
+export function resolvePreferredTheme(): AppThemeId {
+  return readStoredTheme();
 }
 
-export async function syncNativeThemeBar(theme: 'dark' | 'light'): Promise<void> {
+export async function syncNativeThemeBar(theme: AppThemeId): Promise<void> {
   if (!isNativeAndroid()) return;
+  const def = getThemeDefinition(theme);
   try {
-    await BatchUploaderNative.setThemePreference({ theme });
+    await BatchUploaderNative.setThemePreference({ theme: def.id });
   } catch {
     // Ignore if plugin unavailable
   }
   try {
     await StatusBar.setStyle({
-      style: theme === 'light' ? Style.Light : Style.Dark,
+      style: def.isLightBar ? Style.Light : Style.Dark,
     });
     await StatusBar.setBackgroundColor({
-      color: theme === 'light' ? '#f4f4f2' : '#000000',
+      color: def.statusBarColor,
     });
   } catch {
     // Ignore if plugin unavailable
@@ -318,3 +350,75 @@ export async function fetchTasksFromExpressBackend(): Promise<BackgroundTask[]> 
     return [];
   }
 }
+
+export async function getNotificationDiagnostics(): Promise<NotificationDiagnostics | null> {
+  if (!isNativeAndroid()) return null;
+  try {
+    return await BatchUploaderNative.getNotificationDiagnostics();
+  } catch {
+    return null;
+  }
+}
+
+export async function requestNativeNotificationPermission(): Promise<NotificationPermissionResult | null> {
+  if (!isNativeAndroid()) return null;
+  try {
+    return await BatchUploaderNative.requestNotificationPermission();
+  } catch {
+    return null;
+  }
+}
+
+export async function openNativeNotificationSettings(
+  channelId?: string
+): Promise<NotificationDiagnostics | null> {
+  if (!isNativeAndroid()) return null;
+  try {
+    return await BatchUploaderNative.openNotificationSettings(
+      channelId ? { channelId } : undefined
+    );
+  } catch {
+    return null;
+  }
+}
+
+export async function openNativeBatteryOptimizationSettings(): Promise<NotificationDiagnostics | null> {
+  if (!isNativeAndroid()) return null;
+  try {
+    return await BatchUploaderNative.openBatteryOptimizationSettings();
+  } catch {
+    return null;
+  }
+}
+
+export async function sendTestHeadsUpNotification(): Promise<{
+  sent: boolean;
+  diagnostics: NotificationDiagnostics | null;
+}> {
+  if (!isNativeAndroid()) {
+    return { sent: false, diagnostics: null };
+  }
+  try {
+    return await BatchUploaderNative.sendTestHeadsUpNotification();
+  } catch {
+    return { sent: false, diagnostics: null };
+  }
+}
+
+export async function consumePendingNotificationAction(): Promise<NotificationOpenedEvent | null> {
+  if (!isNativeAndroid()) return null;
+  try {
+    const res = await BatchUploaderNative.getPendingNotificationAction();
+    if (!res?.hasPending) return null;
+    return {
+      taskId: res.taskId,
+      targetTab: res.targetTab,
+      eventType: res.eventType,
+      commitSha: res.commitSha,
+      commitUrl: res.commitUrl,
+    };
+  } catch {
+    return null;
+  }
+}
+

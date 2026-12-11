@@ -1,0 +1,298 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView
+    x:Class="Hasyim56.BatchUploader.Maui.Controls.SettingsSectionView"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:models="clr-namespace:Hasyim56.BatchUploader.Maui.Core.Models;assembly=Hasyim56.BatchUploader.Maui.Core"
+    xmlns:vm="clr-namespace:Hasyim56.BatchUploader.Maui.Core.ViewModels;assembly=Hasyim56.BatchUploader.Maui.Core"
+    x:DataType="vm:SettingsViewModel">
+
+    <VerticalStackLayout Spacing="16">
+
+        <!-- 1. Theme & Appearance Gallery Card (5 Themes + Visual Effects) -->
+        <Border Style="{StaticResource SurfaceCardBorder}">
+            <VerticalStackLayout Spacing="12">
+                <Label Text="SYSTEM THEME &amp; APPEARANCE" Style="{StaticResource EyebrowLabel}" />
+                <Label Text="5 Sistem Desain UI" Style="{StaticResource SectionHeadingLabel}" FontSize="19" />
+
+                <FlexLayout Wrap="Wrap" JustifyContent="SpaceBetween" BindableLayout.ItemsSource="{Binding AvailableThemes}">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="models:ThemeDefinition">
+                            <Border
+                                WidthRequest="155"
+                                Margin="0,0,0,10"
+                                Padding="12"
+                                BackgroundColor="{Binding Palette.Bg, Converter={StaticResource HexStringToColorConverter}}"
+                                Stroke="{Binding Palette.Border, Converter={StaticResource HexStringToBrushConverter}}"
+                                StrokeThickness="1">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="{Binding CardCornerRadius, Converter={StaticResource DoubleToCornerRadiusConverter}}" />
+                                </Border.StrokeShape>
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer
+                                        Command="{Binding Source={RelativeSource AncestorType={x:Type vm:SettingsViewModel}}, Path=SelectThemeCardCommand}"
+                                        CommandParameter="{Binding WireId}" />
+                                </Border.GestureRecognizers>
+
+                                <VerticalStackLayout Spacing="6">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <BoxView
+                                            HeightRequest="8"
+                                            WidthRequest="44"
+                                            HorizontalOptions="Start"
+                                            Color="{Binding Palette.Accent, Converter={StaticResource HexStringToColorConverter}}" />
+                                        <Label
+                                            Grid.Column="1"
+                                            Text="{Binding ShortLabel}"
+                                            FontFamily="SpaceMonoBold"
+                                            FontSize="10"
+                                            TextColor="{Binding Palette.Accent, Converter={StaticResource HexStringToColorConverter}}" />
+                                    </Grid>
+                                    <Label
+                                        Text="{Binding Name}"
+                                        FontFamily="{Binding BodyBoldFontFamily}"
+                                        FontSize="12"
+                                        TextColor="{Binding Palette.Text, Converter={StaticResource HexStringToColorConverter}}" />
+                                    <Label
+                                        Text="{Binding RadiusLabel}"
+                                        FontFamily="SpaceMonoRegular"
+                                        FontSize="10"
+                                        TextColor="{Binding Palette.Muted, Converter={StaticResource HexStringToColorConverter}}" />
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </FlexLayout>
+
+                <!-- Visual Effects Controls for Modern Themes -->
+                <Border Style="{StaticResource ElevatedCardBorder}" IsVisible="{Binding SupportsVisualEffects}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="EFEK VISUAL TEMA" Style="{StaticResource EyebrowLabel}" FontSize="10" />
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="Glow Orbs" Style="{StaticResource BodyLabel}" VerticalOptions="Center" />
+                            <Switch Grid.Column="1" IsToggled="{Binding GlowEnabled}" />
+                        </Grid>
+                        <VerticalStackLayout Spacing="2" IsVisible="{Binding GlowEnabled}">
+                            <Label Text="{Binding GlowIntensity, StringFormat='Intensitas Glow: {0}%'}" Style="{StaticResource MutedCaptionLabel}" />
+                            <Slider Minimum="0" Maximum="150" Value="{Binding GlowIntensity}" />
+                        </VerticalStackLayout>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="Glass Surface Blur/Opacity" Style="{StaticResource BodyLabel}" VerticalOptions="Center" />
+                            <Switch Grid.Column="1" IsToggled="{Binding GlassEnabled}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="Reduced Motion" Style="{StaticResource BodyLabel}" VerticalOptions="Center" />
+                            <Switch Grid.Column="1" IsToggled="{Binding ReducedMotion}" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+        </Border>
+
+        <!-- 2. Upload Engine, Concurrency, Transport, Retries & Filters -->
+        <Border Style="{StaticResource SurfaceCardBorder}">
+            <VerticalStackLayout Spacing="14">
+                <Label Text="ENGINE &amp; UPLOAD POLICY" Style="{StaticResource EyebrowLabel}" />
+                <Label Text="Konfigurasi Sinkronisasi Octokit.NET" Style="{StaticResource SectionHeadingLabel}" FontSize="18" />
+
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="{Binding MaxConcurrency, StringFormat='Konkurensi Paralel Blob: {0} thread (maks 8)'}" Style="{StaticResource BodyBoldLabel}" />
+                    <Slider Minimum="1" Maximum="8" Value="{Binding MaxConcurrency}" />
+                </VerticalStackLayout>
+
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="Transport Streaming" Style="{StaticResource BodyBoldLabel}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button
+                            Text="Streaming REST O(1)"
+                            FontFamily="{DynamicResource AppMonoFont}"
+                            FontSize="11"
+                            MinimumHeightRequest="44"
+                            CornerRadius="{DynamicResource AppButtonCornerRadiusInt}"
+                            BackgroundColor="{Binding IsStreamingRest, Converter={StaticResource BoolToActiveAccentConverter}}"
+                            TextColor="{Binding IsStreamingRest, Converter={StaticResource BoolToActiveTextColorConverter}}"
+                            Command="{Binding SetTransportModeCommand}"
+                            CommandParameter="streaming_rest" />
+                        <Button
+                            Grid.Column="1"
+                            Text="Legacy Base64"
+                            FontFamily="{DynamicResource AppMonoFont}"
+                            FontSize="11"
+                            MinimumHeightRequest="44"
+                            CornerRadius="{DynamicResource AppButtonCornerRadiusInt}"
+                            BackgroundColor="{Binding IsLegacyBase64, Converter={StaticResource BoolToActiveAccentConverter}}"
+                            TextColor="{Binding IsLegacyBase64, Converter={StaticResource BoolToActiveTextColorConverter}}"
+                            Command="{Binding SetTransportModeCommand}"
+                            CommandParameter="legacy_base64" />
+                    </Grid>
+                </VerticalStackLayout>
+
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="{Binding MaxRetries, StringFormat='Maksimal Auto-Retry Backoff: {0}x'}" Style="{StaticResource BodyBoldLabel}" />
+                    <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="6">
+                        <Button Text="1x" Style="{StaticResource GhostCompactButton}" Command="{Binding SetMaxRetriesCommand}" CommandParameter="1" />
+                        <Button Grid.Column="1" Text="2x" Style="{StaticResource GhostCompactButton}" Command="{Binding SetMaxRetriesCommand}" CommandParameter="2" />
+                        <Button Grid.Column="2" Text="3x" Style="{StaticResource GhostCompactButton}" Command="{Binding SetMaxRetriesCommand}" CommandParameter="3" />
+                        <Button Grid.Column="3" Text="5x" Style="{StaticResource GhostCompactButton}" Command="{Binding SetMaxRetriesCommand}" CommandParameter="5" />
+                    </Grid>
+                </VerticalStackLayout>
+
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="Filter Ekstensi / Folder Diabaikan (CSV)" Style="{StaticResource BodyBoldLabel}" />
+                    <Border Style="{StaticResource InputWrapperBorder}">
+                        <Entry Text="{Binding CustomIgnorePatterns}" Placeholder="node_modules, .env, *.log" />
+                    </Border>
+                </VerticalStackLayout>
+
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="Branch &amp; Pesan Commit Default" Style="{StaticResource BodyBoldLabel}" />
+                    <Grid ColumnDefinitions="110,*" ColumnSpacing="8">
+                        <Border Style="{StaticResource InputWrapperBorder}">
+                            <Entry Text="{Binding DefaultBranch}" Placeholder="main" />
+                        </Border>
+                        <Border Grid.Column="1" Style="{StaticResource InputWrapperBorder}">
+                            <Entry Text="{Binding DefaultCommitMessage}" Placeholder="feat: batch upload..." />
+                        </Border>
+                    </Grid>
+                </VerticalStackLayout>
+
+                <!-- Toggles -->
+                <VerticalStackLayout Spacing="6">
+                    <Grid ColumnDefinitions="*,Auto"><Label Text="Pertahankan Folder Induk (Keep Root)" Style="{StaticResource BodyLabel}" VerticalOptions="Center" /><Switch Grid.Column="1" IsToggled="{Binding KeepRootFolder}" /></Grid>
+                    <Grid ColumnDefinitions="*,Auto"><Label Text="Abaikan File Tersembunyi (.*)" Style="{StaticResource BodyLabel}" VerticalOptions="Center" /><Switch Grid.Column="1" IsToggled="{Binding IgnoreHiddenFiles}" /></Grid>
+                    <Grid ColumnDefinitions="*,Auto"><Label Text="Gunakan Custom Ignore Pattern" Style="{StaticResource BodyLabel}" VerticalOptions="Center" /><Switch Grid.Column="1" IsToggled="{Binding EnableCustomIgnore}" /></Grid>
+                    <Grid ColumnDefinitions="*,Auto"><Label Text="Android Foreground Service Sync" Style="{StaticResource BodyLabel}" VerticalOptions="Center" /><Switch Grid.Column="1" IsToggled="{Binding UseForegroundService}" /></Grid>
+                    <Grid ColumnDefinitions="*,Auto"><Label Text="Hemat Baterai (&lt; 10% pause)" Style="{StaticResource BodyLabel}" VerticalOptions="Center" /><Switch Grid.Column="1" IsToggled="{Binding RequireBatteryNotLow}" /></Grid>
+                    <Grid ColumnDefinitions="*,Auto"><Label Text="Wi-Fi Only Background Sync" Style="{StaticResource BodyLabel}" VerticalOptions="Center" /><Switch Grid.Column="1" IsToggled="{Binding WifiOnlyBackgroundSync}" /></Grid>
+                    <Grid ColumnDefinitions="*,Auto"><Label Text="Auto-Retry Saat Terhubung Ulang" Style="{StaticResource BodyLabel}" VerticalOptions="Center" /><Switch Grid.Column="1" IsToggled="{Binding AutoRetryOnReconnect}" /></Grid>
+                    <Grid ColumnDefinitions="*,Auto"><Label Text="Force Push Referensi Branch" Style="{StaticResource BodyLabel}" VerticalOptions="Center" /><Switch Grid.Column="1" IsToggled="{Binding ForcePush}" /></Grid>
+                    <Grid ColumnDefinitions="*,Auto"><Label Text="Mode Padat (Compact Queue)" Style="{StaticResource BodyLabel}" VerticalOptions="Center" /><Switch Grid.Column="1" IsToggled="{Binding CompactMode}" /></Grid>
+                </VerticalStackLayout>
+
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                    <Button Text="Reset Default" Style="{StaticResource SecondaryActionButton}" Command="{Binding ResetDefaultsCommand}" />
+                    <Button Grid.Column="1" Text="Simpan Pengaturan" Style="{StaticResource PrimaryActionButton}" Command="{Binding SaveCommand}" />
+                </Grid>
+            </VerticalStackLayout>
+        </Border>
+
+        <!-- 3. Notification & Heads-Up Diagnostics Card -->
+        <Border Style="{StaticResource SurfaceCardBorder}" IsVisible="{Binding DiagnosticsInfo, Converter={StaticResource ObjectNotNullConverter}}">
+            <VerticalStackLayout Spacing="10">
+                <Grid ColumnDefinitions="*,Auto">
+                    <VerticalStackLayout>
+                        <Label Text="ANDROID NOTIFICATION HEALTH" Style="{StaticResource EyebrowLabel}" />
+                        <Label Text="Diagnostik Notifikasi &amp; Heads-Up" Style="{StaticResource SectionHeadingLabel}" />
+                    </VerticalStackLayout>
+                    <Button Grid.Column="1" Text="Segarkan" Style="{StaticResource GhostCompactButton}" Command="{Binding RefreshDiagnosticsCommand}" />
+                </Grid>
+
+                <Border Style="{StaticResource ElevatedCardBorder}">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="{Binding DiagnosticsInfo.StatusSummary}" Style="{StaticResource BodyBoldLabel}" />
+                        <Label Text="{Binding DiagnosticsInfo.SdkInt, StringFormat='Android SDK {0} · Alerts Channel Importance:'}" Style="{StaticResource MonoCodeLabel}" FontSize="11" TextColor="{DynamicResource AppMutedColor}" />
+                        <FlexLayout Wrap="Wrap">
+                            <Label Text="{Binding DiagnosticsInfo.PostNotificationsGranted, StringFormat='Permission: {0}  '}" Style="{StaticResource MonoCodeLabel}" FontSize="11" />
+                            <Label Text="{Binding DiagnosticsInfo.HeadsUpReady, StringFormat='Heads-Up: {0}  '}" Style="{StaticResource MonoCodeLabel}" FontSize="11" />
+                            <Label Text="{Binding DiagnosticsInfo.IgnoringBatteryOptimizations, StringFormat='No Battery Limit: {0}'}" Style="{StaticResource MonoCodeLabel}" FontSize="11" />
+                        </FlexLayout>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                    <Button Text="Minta Izin" Style="{StaticResource SecondaryActionButton}" Command="{Binding RequestNotificationPermissionCommand}" />
+                    <Button Grid.Column="1" Text="Tes Heads-Up" Style="{StaticResource PrimaryActionButton}" Command="{Binding SendTestHeadsUpCommand}" />
+                </Grid>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                    <Button Text="Channel Alerts" Style="{StaticResource GhostCompactButton}" Command="{Binding OpenNotificationSettingsCommand}" CommandParameter="maui_octokit_alerts_v1" />
+                    <Button Grid.Column="1" Text="Bebas Baterai" Style="{StaticResource GhostCompactButton}" Command="{Binding OpenBatterySettingsCommand}" />
+                </Grid>
+            </VerticalStackLayout>
+        </Border>
+
+        <!-- 4. Biometric Security 2-Stage Card -->
+        <Border Style="{StaticResource SurfaceCardBorder}">
+            <VerticalStackLayout Spacing="12">
+                <Grid ColumnDefinitions="*,Auto">
+                    <VerticalStackLayout>
+                        <Label Text="BIOMETRIC KEYSTORE HMAC" Style="{StaticResource EyebrowLabel}" />
+                        <Label Text="Kunci Sidik Jari 2-Tahap" Style="{StaticResource SectionHeadingLabel}" />
+                    </VerticalStackLayout>
+                    <Button Grid.Column="1" Text="Cek Sensor" Style="{StaticResource GhostCompactButton}" Command="{Binding RefreshBiometricStateCommand}" />
+                </Grid>
+
+                <Label Text="{Binding BiometricCapabilityMessage}" Style="{StaticResource MutedCaptionLabel}" />
+
+                <Border Style="{StaticResource ElevatedCardBorder}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <VerticalStackLayout Spacing="4" VerticalOptions="Center">
+                            <Label Text="Aktifkan Kunci Sidik Jari" Style="{StaticResource BodyBoldLabel}" />
+                            <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
+                                <Label Text="Status:" Style="{StaticResource MutedCaptionLabel}" VerticalOptions="Center" />
+                                <Border
+                                    Padding="8,2"
+                                    BackgroundColor="{Binding IsBiometricEnabled, Converter={StaticResource BoolToActiveAccentConverter}}"
+                                    StrokeThickness="0"
+                                    VerticalOptions="Center">
+                                    <Border.StrokeShape>
+                                        <RoundRectangle CornerRadius="10" />
+                                    </Border.StrokeShape>
+                                    <Label
+                                        Text="{Binding BiometricStatusLabel}"
+                                        FontFamily="{DynamicResource AppMonoFont}"
+                                        FontSize="10"
+                                        TextColor="{Binding IsBiometricEnabled, Converter={StaticResource BoolToActiveTextColorConverter}}" />
+                                </Border>
+                            </HorizontalStackLayout>
+                        </VerticalStackLayout>
+                        <Button
+                            Grid.Column="1"
+                            Text="{Binding BiometricActionLabel}"
+                            Style="{StaticResource PrimaryActionButton}"
+                            IsEnabled="{Binding CanToggleBiometric}"
+                            Command="{Binding ToggleBiometricEnabledCommand}"
+                            VerticalOptions="Center" />
+                    </Grid>
+                </Border>
+
+                <Button
+                    Text="Daftarkan Sidik Jari di Android"
+                    Style="{StaticResource SecondaryActionButton}"
+                    IsVisible="{Binding IsBiometricNeedsEnroll}"
+                    Command="{Binding OpenBiometricEnrollCommand}" />
+
+                <VerticalStackLayout Spacing="6" IsVisible="{Binding IsBiometricEnabled}">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Kunci Otomatis Saat ke Background" Style="{StaticResource BodyLabel}" VerticalOptions="Center" />
+                        <Switch Grid.Column="1" IsToggled="{Binding LockOnBackground}" />
+                    </Grid>
+                    <Label Text="{Binding SelectedGraceSeconds, StringFormat='Masa Tenggang Re-Auth: {0} detik'}" Style="{StaticResource MutedCaptionLabel}" />
+                    <Grid ColumnDefinitions="*,*,*,*,*" ColumnSpacing="4">
+                        <Button Text="0s" Style="{StaticResource GhostCompactButton}" Command="{Binding SetGracePeriodCommand}" CommandParameter="0" />
+                        <Button Grid.Column="1" Text="15s" Style="{StaticResource GhostCompactButton}" Command="{Binding SetGracePeriodCommand}" CommandParameter="15" />
+                        <Button Grid.Column="2" Text="30s" Style="{StaticResource GhostCompactButton}" Command="{Binding SetGracePeriodCommand}" CommandParameter="30" />
+                        <Button Grid.Column="3" Text="60s" Style="{StaticResource GhostCompactButton}" Command="{Binding SetGracePeriodCommand}" CommandParameter="60" />
+                        <Button Grid.Column="4" Text="5m" Style="{StaticResource GhostCompactButton}" Command="{Binding SetGracePeriodCommand}" CommandParameter="300" />
+                    </Grid>
+                    <Button Text="Kunci Sesi Sekarang" Style="{StaticResource DangerActionButton}" Command="{Binding LockAppNowCommand}" />
+                </VerticalStackLayout>
+
+                <!-- Recent Audit Logs -->
+                <VerticalStackLayout Spacing="4" IsVisible="{Binding BiometricAuditLogs.Count, Converter={StaticResource IntGreaterThanZeroConverter}}">
+                    <Label Text="AUDIT KEAMANAN TERBARU" Style="{StaticResource EyebrowLabel}" FontSize="10" />
+                    <VerticalStackLayout Spacing="4" BindableLayout.ItemsSource="{Binding BiometricAuditLogs}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="models:BiometricAuditEvent">
+                                <Label
+                                    Text="{Binding Message}"
+                                    Style="{StaticResource MonoCodeLabel}"
+                                    FontSize="11"
+                                    TextColor="{DynamicResource AppMutedColor}" />
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </Border>
+    </VerticalStackLayout>
+</ContentView>

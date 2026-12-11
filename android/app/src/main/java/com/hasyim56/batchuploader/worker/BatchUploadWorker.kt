@@ -14,6 +14,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.hasyim56.batchuploader.data.AppDatabase
+import com.hasyim56.batchuploader.notification.AppNotificationManager
 import com.hasyim56.batchuploader.saf.SafStagingManager
 import com.hasyim56.batchuploader.service.BatchUploadEventBus
 import com.hasyim56.batchuploader.service.BatchUploadExecutor
@@ -68,6 +69,8 @@ class BatchUploadWorker(
             return Result.success()
         }
 
+        AppNotificationManager.ensureChannels(applicationContext)
+
         try {
             setForeground(
                 createForegroundInfo(
@@ -82,9 +85,10 @@ class BatchUploadWorker(
             // continue executing inside WorkManager's coroutine worker cleanly.
         }
 
+        val repoLabel = "${existingTask.owner}/${existingTask.repo}"
         val executor = BatchUploadExecutor(applicationContext)
         return when (
-            executor.executeTask(
+            val outcome = executor.executeTask(
                 taskId = taskId,
                 triggeredByUserResume = triggeredByUserResume
             ) { pct, title, subtitle ->
@@ -95,8 +99,21 @@ class BatchUploadWorker(
                 }
             }
         ) {
-            is ExecutionOutcome.Completed -> Result.success()
-            is ExecutionOutcome.Cancelled -> Result.success()
+            is ExecutionOutcome.Completed -> {
+                AppNotificationManager.notifyUploadCompleted(
+                    context = applicationContext,
+                    taskId = taskId,
+                    repoLabel = repoLabel,
+                    commitSha = outcome.commitSha,
+                    commitUrl = outcome.commitUrl,
+                    isDryRun = outcome.commitSha == "dry-run"
+                )
+                Result.success()
+            }
+            is ExecutionOutcome.Cancelled -> {
+                AppNotificationManager.cancelTaskNotifications(applicationContext, taskId)
+                Result.success()
+            }
             is ExecutionOutcome.Paused -> Result.success()
             is ExecutionOutcome.RetryNeeded -> {
                 val latest = dao.getTaskById(taskId)
@@ -106,10 +123,24 @@ class BatchUploadWorker(
                 ) {
                     Result.success()
                 } else {
+                    AppNotificationManager.notifyUploadRetryWaiting(
+                        context = applicationContext,
+                        taskId = taskId,
+                        repoLabel = repoLabel,
+                        reason = outcome.reason
+                    )
                     Result.retry()
                 }
             }
-            is ExecutionOutcome.Failed -> Result.failure()
+            is ExecutionOutcome.Failed -> {
+                AppNotificationManager.notifyUploadFailed(
+                    context = applicationContext,
+                    taskId = taskId,
+                    repoLabel = repoLabel,
+                    errorMessage = outcome.errorMessage
+                )
+                Result.failure()
+            }
         }
     }
 

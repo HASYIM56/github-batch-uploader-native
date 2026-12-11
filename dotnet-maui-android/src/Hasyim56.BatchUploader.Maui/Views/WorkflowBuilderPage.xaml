@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:Hasyim56.BatchUploader.Maui.Core.ViewModels;assembly=Hasyim56.BatchUploader.Maui.Core"
+    xmlns:models="clr-namespace:Hasyim56.BatchUploader.Maui.Core.Models;assembly=Hasyim56.BatchUploader.Maui.Core"
+    xmlns:controls="clr-namespace:Hasyim56.BatchUploader.Maui.Controls"
+    x:Class="Hasyim56.BatchUploader.Maui.Views.WorkflowBuilderPage"
+    x:DataType="vm:WorkflowBuilderViewModel"
+    Title="{Binding Title}">
+
+    <RefreshView IsRefreshing="{Binding IsLoading}" Command="{Binding LoadWorkflowsCommand}">
+        <ScrollView>
+            <VerticalStackLayout Padding="16" Spacing="16">
+
+                <!-- Create Workflow Form -->
+                <Border Style="{StaticResource SurfaceCardBorder}">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="Buat Workflow Baru" Style="{StaticResource SectionHeadingLabel}" />
+                        <Label Text="Konfigurasi preset upload reusable berbasis Octokit.NET Git Trees API." Style="{StaticResource MutedCaptionLabel}" />
+
+                        <Entry Placeholder="Nama Workflow (cth: Release Android Assets)" Text="{Binding Name}" />
+                        <Entry Placeholder="Deskripsi singkat" Text="{Binding Description}" />
+
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <Entry Grid.Column="0" Placeholder="Owner (cth: HASYIM56)" Text="{Binding TargetOwner}" />
+                            <Entry Grid.Column="1" Placeholder="Repository" Text="{Binding TargetRepository}" />
+                        </Grid>
+
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <Entry Grid.Column="0" Placeholder="Branch (main)" Text="{Binding TargetBranch}" />
+                            <Entry Grid.Column="1" Placeholder="Folder tujuan (opsional)" Text="{Binding TargetBasePath}" />
+                        </Grid>
+
+                        <Entry Placeholder="Template pesan commit" Text="{Binding CommitMessageTemplate}" />
+
+                        <Grid ColumnDefinitions="*,Auto" Padding="0,4">
+                            <Label Grid.Column="0" Text="Pertahankan folder induk" Style="{StaticResource BodyLabel}" VerticalOptions="Center" />
+                            <Switch Grid.Column="1" IsToggled="{Binding KeepRootFolder}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto" Padding="0,4">
+                            <Label Grid.Column="0" Text="Abaikan file tersembunyi (.git, .DS_Store)" Style="{StaticResource BodyLabel}" VerticalOptions="Center" />
+                            <Switch Grid.Column="1" IsToggled="{Binding IgnoreHiddenFiles}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto" Padding="0,4">
+                            <Label Grid.Column="0" Text="Mode Simulasi (Dry Run)" Style="{StaticResource BodyLabel}" VerticalOptions="Center" />
+                            <Switch Grid.Column="1" IsToggled="{Binding DryRun}" />
+                        </Grid>
+
+                        <Button
+                            Text="Simpan Workflow"
+                            Style="{StaticResource PrimaryActionButton}"
+                            Command="{Binding CreateWorkflowCommand}"
+                            IsEnabled="{Binding IsNotBusy}" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <controls:StateFeedbackView
+                    IsLoading="{Binding IsLoading}"
+                    HasError="{Binding HasError}"
+                    ErrorMessage="{Binding ErrorMessage}"
+                    IsEmpty="{Binding IsEmpty}"
+                    EmptyMessage="{Binding EmptyMessage}"
+                    EmptyIllustration="empty_queue_illustration.png" />
+
+                <!-- Saved Workflows -->
+                <Label Text="Daftar Workflow Tersimpan" Style="{StaticResource SectionHeadingLabel}" />
+
+                <VerticalStackLayout BindableLayout.ItemsSource="{Binding Workflows}" Spacing="10">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="models:WorkflowDefinition">
+                            <Border Style="{StaticResource SurfaceCardBorder}">
+                                <VerticalStackLayout Spacing="8">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <VerticalStackLayout Grid.Column="0" Spacing="2">
+                                            <Label Text="{Binding Name}" Style="{StaticResource SectionHeadingLabel}" FontSize="16" />
+                                            <Label Text="{Binding TargetSlug}" Style="{StaticResource MutedCaptionLabel}" />
+                                        </VerticalStackLayout>
+                                        <controls:StatusBadgeView
+                                            Grid.Column="1"
+                                            VerticalOptions="Start"
+                                            StatusText="{Binding LastStatus}"
+                                            BadgeColor="{Binding LastStatus, Converter={StaticResource StatusToBrushConverter}}" />
+                                    </Grid>
+
+                                    <Label Text="{Binding Description}" Style="{StaticResource BodyLabel}" />
+
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <Button
+                                            Grid.Column="0"
+                                            Text="Detail &amp; Jalankan"
+                                            Style="{StaticResource PrimaryActionButton}"
+                                            Command="{Binding Source={RelativeSource AncestorType={x:Type vm:WorkflowBuilderViewModel}}, Path=OpenWorkflowDetailCommand}"
+                                            CommandParameter="{Binding .}" />
+                                        <Button
+                                            Grid.Column="1"
+                                            Text="Hapus"
+                                            Style="{StaticResource DangerActionButton}"
+                                            Command="{Binding Source={RelativeSource AncestorType={x:Type vm:WorkflowBuilderViewModel}}, Path=DeleteWorkflowCommand}"
+                                            CommandParameter="{Binding .}" />
+                                    </Grid>
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+
+            </VerticalStackLayout>
+        </ScrollView>
+    </RefreshView>
+</ContentPage>

@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 interface CommitSettingsCardProps {
   commitMessage: string;
   onCommitMessageChange: (val: string) => void;
@@ -12,6 +14,7 @@ interface CommitSettingsCardProps {
   canUpload: boolean;
   isUploading: boolean;
   onStartUpload: () => void;
+  uploadMethodSelectorSlot?: ReactNode;
 }
 
 const PRESETS = ['feat: ', 'fix: ', 'chore: ', 'docs: ', 'refactor: '];
@@ -30,6 +33,7 @@ export function CommitSettingsCard({
   canUpload,
   isUploading,
   onStartUpload,
+  uploadMethodSelectorSlot,
 }: CommitSettingsCardProps) {
   const applyPrefix = (prefix: string) => {
     const cleaned = commitMessage.replace(
@@ -143,6 +147,8 @@ export function CommitSettingsCard({
           <span className="ui-switch-slider" />
         </span>
       </label>
+
+      {uploadMethodSelectorSlot}
 
       <button
         type="button"

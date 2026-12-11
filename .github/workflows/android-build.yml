@@ -17,9 +17,17 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
 
     steps:
       - name: Checkout
@@ -28,7 +36,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -41,6 +49,7 @@ jobs:
 
       - name: Setup Android SDK & Licenses
         run: |
+          set -euo pipefail
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
@@ -53,15 +62,56 @@ jobs:
             exit 1
           fi
           set +o pipefail
-          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null
+          yes 2>/dev/null | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null
           set -o pipefail
           "$SDKMANAGER" --sdk_root="$SDK_ROOT" \
             "platform-tools" \
-            "platforms;android-35" \
-            "build-tools;35.0.0"
+            "platforms;android-37.0" \
+            "build-tools;37.0.0" \
+            "ndk;27.0.12077973"
+          echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/27.0.12077973" >> "$GITHUB_ENV"
+
+      - name: Setup Go & Build Biometric Local DB AAR (gomobile)
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26'
+          cache: true
+          cache-dependency-path: go-biometric-db/go.sum
+
+      - name: Test & Bind Go Local Database Engine (bbolt)
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          export ANDROID_HOME="$SDK_ROOT"
+          export ANDROID_SDK_ROOT="$SDK_ROOT"
+          export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$SDK_ROOT/ndk/27.0.12077973}"
+          export GODEBUG="http2client=0"
+          cd go-biometric-db
+          go get -tool golang.org/x/mobile/cmd/gobind@latest
+          go get -tool golang.org/x/mobile/cmd/gomobile@latest
+          go mod tidy
+          go mod download all
+          go test -v ./...
+          go install golang.org/x/mobile/cmd/gobind
+          go install golang.org/x/mobile/cmd/gomobile
+          export PATH="$(go env GOPATH)/bin:$PATH"
+          gomobile init
+          mkdir -p ../android/app/libs
+          for attempt in 1 2 3; do
+            if gomobile bind -v -target=android -androidapi 26 -javapkg=com.hasyim56.batchuploader -o ../android/app/libs/biometricdb.aar .; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "ERROR: gomobile bind failed after 3 attempts" >&2
+              exit 1
+            fi
+            echo "gomobile bind attempt $attempt failed; retrying in 5s..."
+            sleep 5
+          done
 
       - name: Install dependencies
         run: |
+          set -euo pipefail
           if [ -f package-lock.json ]; then
             npm ci --legacy-peer-deps --no-audit --no-fund
           else
@@ -70,29 +120,86 @@ jobs:
 
       - name: Run unit tests & typecheck
         run: |
+          set -euo pipefail
           npm test
+          npx tsx --test src/uploadProviders/octokitProvider.test.ts
           npm run lint
 
-      - name: Build web assets
-        run: npm run build
+      - name: Build web assets & Prune non-app docs
+        run: |
+          set -euo pipefail
+          npm run build
+          rm -rf dist/assets/aistudio dist/assets/reference
 
       - name: Capacitor Android Sync
         run: npx cap sync android
+
+      - name: Verify Offline Fonts & Bundled Web Assets Purity
+        run: |
+          set -euo pipefail
+          if grep -rnE --exclude='*.test.ts' 'fonts\.googleapis\.com|fonts\.gstatic\.com' android/app/src/main/assets/public index.html src/ >/dev/null 2>&1; then
+            echo "ERROR: Prohibited external Google Fonts CDN URL detected in bundled assets" >&2
+            exit 1
+          fi
+          if [ ! -f android/app/src/main/assets/fonts/font-manifest.json ] || [ ! -f android/app/src/main/res/font/dm_serif_display.xml ]; then
+            echo "ERROR: Required offline font assets or XML descriptors are missing" >&2
+            exit 1
+          fi
+
+      - name: Configure Optional Release Keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -n "${KEYSTORE_B64:-}" ]; then
+            KEYSTORE_FILE="$RUNNER_TEMP/h56-release-keystore.jks"
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$KEYSTORE_FILE"
+            if [ ! -s "$KEYSTORE_FILE" ]; then
+              echo "ERROR: Decoded release keystore is empty." >&2
+              exit 1
+            fi
+            echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
+            echo "Configured release signing keystore in runner temp directory."
+          else
+            echo "ANDROID_KEYSTORE_BASE64 not set; release APK will build using project default signing configuration."
+          fi
 
       - name: Run Android Unit Tests, Lint & Build Debug/Release APKs (R8)
         working-directory: android
         env:
           ANDROID_APP_ID: ${{ github.event.inputs.app_id || 'com.hasyim56.batchuploader' }}
           ANDROID_VERSION_NAME: ${{ github.event.inputs.version_name || '1.0.0' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          set -euo pipefail
           chmod +x gradlew
-          ./gradlew testDebugUnitTest testReleaseUnitTest lintDebug assembleDebug assembleRelease --no-daemon
+          ./gradlew testDebugUnitTest testReleaseUnitTest lintDebug assembleDebug assembleRelease --no-daemon --stacktrace
+
+      - name: Upload Android Test & Lint Reports on Failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: batch-uploader-test-lint-reports
+          path: |
+            android/app/build/reports/tests/
+            android/app/build/reports/lint-results*
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Verify Release APK & R8 Mapping Separation
+        id: apk_verify
         run: |
+          set -euo pipefail
           RELEASE_APK="$(find android/app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -size +0c | head -n 1)"
+          DEBUG_APK="$(find android/app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -size +0c | head -n 1)"
           if [ -z "$RELEASE_APK" ]; then
             echo "Release APK not found or empty under android/app/build/outputs/apk/release" >&2
+            exit 1
+          fi
+          if [ -z "$DEBUG_APK" ]; then
+            echo "Debug APK not found or empty under android/app/build/outputs/apk/debug" >&2
             exit 1
           fi
           if [ ! -s android/app/build/outputs/mapping/release/mapping.txt ]; then
@@ -103,7 +210,16 @@ jobs:
             echo "R8 mapping.txt must not be placed inside APK output directories" >&2
             exit 1
           fi
-          echo "Verified Release APK: $RELEASE_APK"
+          RELEASE_SIZE="$(wc -c < "$RELEASE_APK" | tr -d ' ')"
+          DEBUG_SIZE="$(wc -c < "$DEBUG_APK" | tr -d ' ')"
+          {
+            echo "release_apk=$(basename "$RELEASE_APK")"
+            echo "release_size=$RELEASE_SIZE"
+            echo "debug_apk=$(basename "$DEBUG_APK")"
+            echo "debug_size=$DEBUG_SIZE"
+          } >> "$GITHUB_OUTPUT"
+          echo "Verified Release APK: $RELEASE_APK ($RELEASE_SIZE bytes)"
+          echo "Verified Debug APK: $DEBUG_APK ($DEBUG_SIZE bytes)"
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
@@ -135,6 +251,7 @@ jobs:
           INPUT_APP_ID: ${{ github.event.inputs.app_id || 'com.hasyim56.batchuploader' }}
           INPUT_VERSION_NAME: ${{ github.event.inputs.version_name || '1.0.0' }}
         run: |
+          set -euo pipefail
           SAFE_VERSION="$(printf '%s' "$INPUT_VERSION_NAME" | tr -cd 'A-Za-z0-9._-' | sed 's/\.\.\+/./g; s/^[.-]*//; s/[.-]*$//')"
           if [ -z "$SAFE_VERSION" ]; then
             SAFE_VERSION="1.0.0"
@@ -142,8 +259,8 @@ jobs:
           SHORT_SHA="${GITHUB_SHA::7}"
           TAG_NAME="v${SAFE_VERSION}-b${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}-${SHORT_SHA}"
 
-          RELEASE_APK_NAME="$(basename "$(find android/app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -size +0c | head -n 1)")"
-          DEBUG_APK_NAME="$(basename "$(find android/app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -size +0c | head -n 1)")"
+          RELEASE_APK_NAME="${{ steps.apk_verify.outputs.release_apk }}"
+          DEBUG_APK_NAME="${{ steps.apk_verify.outputs.debug_apk }}"
 
           {
             echo "tag_name=${TAG_NAME}"
@@ -179,3 +296,14 @@ jobs:
           files: |
             android/app/build/outputs/apk/release/*.apk
             android/app/build/outputs/apk/debug/*.apk
+
+      - name: Report Build Status Summary
+        if: always()
+        run: |
+          {
+            echo "## Free Android APK Builder Summary"
+            echo ""
+            echo "- **Job Status**: \`${{ job.status }}\`"
+            echo "- **Release APK (R8)**: \`${{ steps.apk_verify.outputs.release_apk || 'N/A' }}\` (${{ steps.apk_verify.outputs.release_size || '0' }} bytes)"
+            echo "- **Debug APK**: \`${{ steps.apk_verify.outputs.debug_apk || 'N/A' }}\` (${{ steps.apk_verify.outputs.debug_size || '0' }} bytes)"
+          } >> "$GITHUB_STEP_SUMMARY"

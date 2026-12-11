@@ -9,8 +9,10 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.provider.Settings
 import android.util.Base64
 import androidx.activity.result.ActivityResult
+import androidx.core.app.ActivityCompat
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.getcapacitor.JSArray
@@ -21,9 +23,14 @@ import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.hasyim56.batchuploader.MainActivity
+import com.hasyim56.batchuploader.biometric.BiometricSessionManager
 import com.hasyim56.batchuploader.data.AppDatabase
 import com.hasyim56.batchuploader.data.UploadFileEntity
 import com.hasyim56.batchuploader.data.UploadTaskEntity
+import com.hasyim56.batchuploader.notification.AppNotificationManager
+import com.hasyim56.batchuploader.notification.NotificationPolicy
+import com.hasyim56.batchuploader.notification.NotificationReadiness
+import com.hasyim56.batchuploader.notification.NotificationTapPayload
 import com.hasyim56.batchuploader.saf.InsufficientStorageException
 import com.hasyim56.batchuploader.saf.SafFileScanner
 import com.hasyim56.batchuploader.saf.SafStagingManager
@@ -49,6 +56,8 @@ class BatchUploaderPlugin : Plugin() {
 
     override fun load() {
         super.load()
+        activeInstance = this
+        AppNotificationManager.ensureChannels(context)
         pluginScope.launch {
             // Recover ONLY genuinely orphaned running tasks (without clobbering active ForegroundService or WorkManager tasks)
             withContext(Dispatchers.IO) {
@@ -137,12 +146,19 @@ class BatchUploaderPlugin : Plugin() {
     }
 
     override fun handleOnDestroy() {
+        if (activeInstance === this) {
+            activeInstance = null
+        }
         pluginScope.cancel()
         super.handleOnDestroy()
     }
 
     @PluginMethod
     fun savePatSecure(call: PluginCall) {
+        if (!BiometricSessionManager.verifySessionToken(context, null)) {
+            call.reject("Aplikasi terkunci. Verifikasi sidik jari 2 tahap diperlukan sebelum menyimpan kredensial.")
+            return
+        }
         val token = call.getString("token")?.trim().orEmpty()
         if (token.isEmpty()) {
             call.reject("Token tidak boleh kosong.")
@@ -164,6 +180,10 @@ class BatchUploaderPlugin : Plugin() {
 
     @PluginMethod
     fun getPatSecure(call: PluginCall) {
+        if (!BiometricSessionManager.verifySessionToken(context, null)) {
+            call.reject("Aplikasi terkunci. Verifikasi sidik jari 2 tahap diperlukan sebelum mengakses kredensial.")
+            return
+        }
         val store = SecureTokenStore(context)
         val token = store.getToken().orEmpty()
         call.resolve(
@@ -176,12 +196,17 @@ class BatchUploaderPlugin : Plugin() {
 
     @PluginMethod
     fun clearPatSecure(call: PluginCall) {
+        if (!BiometricSessionManager.verifySessionToken(context, null)) {
+            call.reject("Aplikasi terkunci. Verifikasi sidik jari 2 tahap diperlukan.")
+            return
+        }
         SecureTokenStore(context).clearToken()
         call.resolve(JSObject().put("cleared", true))
     }
 
     @PluginMethod
     fun pickFolderSaf(call: PluginCall) {
+        BiometricSessionManager.pushExternalSystemActivity()
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         }
@@ -190,6 +215,7 @@ class BatchUploaderPlugin : Plugin() {
 
     @ActivityCallback
     private fun handleSafFolderResult(call: PluginCall?, result: ActivityResult) {
+        BiometricSessionManager.popExternalSystemActivity()
         if (call == null) return
         val treeUri = result.data?.data
         if (result.resultCode != Activity.RESULT_OK || treeUri == null) {
@@ -233,6 +259,7 @@ class BatchUploaderPlugin : Plugin() {
 
     @PluginMethod
     fun pickFilesSaf(call: PluginCall) {
+        BiometricSessionManager.pushExternalSystemActivity()
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "*/*"
@@ -244,6 +271,7 @@ class BatchUploaderPlugin : Plugin() {
 
     @ActivityCallback
     private fun handleSafFilesResult(call: PluginCall?, result: ActivityResult) {
+        BiometricSessionManager.popExternalSystemActivity()
         if (call == null) return
         val data = result.data
         if (result.resultCode != Activity.RESULT_OK || data == null) {
@@ -334,6 +362,10 @@ class BatchUploaderPlugin : Plugin() {
 
     @PluginMethod
     fun enqueueBatchUpload(call: PluginCall) {
+        if (!BiometricSessionManager.verifySessionToken(context, null)) {
+            call.reject("Aplikasi terkunci. Selesaikan verifikasi sidik jari 2 tahap sebelum memulai upload.")
+            return
+        }
         val taskId = call.getString("taskId") ?: return call.reject("Missing taskId")
         val owner = call.getString("owner").orEmpty()
         val repo = call.getString("repo").orEmpty()
@@ -484,6 +516,7 @@ class BatchUploaderPlugin : Plugin() {
                     BatchUploadForegroundService.start(context, taskId, triggeredByUserResume = true)
                     call.resolve(JSObject().put("scheduled", true).put("mode", "foreground_service"))
                 } else {
+                    AppNotificationManager.cancelAlertForTask(context, taskId)
                     BatchUploadWorker.schedule(
                         context = context,
                         taskId = taskId,
@@ -593,6 +626,7 @@ class BatchUploaderPlugin : Plugin() {
                 }
 
                 BatchUploadEventBus.clearPauseIfPresent(taskId)
+                AppNotificationManager.cancelAlertForTask(context, taskId)
                 if (task.status == "paused" || task.status == "failed") {
                     val now = System.currentTimeMillis()
                     dao.updateTaskStatusAndCode(
@@ -642,6 +676,7 @@ class BatchUploaderPlugin : Plugin() {
         val taskId = call.getString("taskId") ?: return call.reject("Missing taskId")
         BatchUploadEventBus.requestCancel(taskId)
         BatchUploadWorker.cancel(context, taskId)
+        AppNotificationManager.cancelTaskNotifications(context, taskId)
         pluginScope.launch(Dispatchers.IO) {
             val dao = AppDatabase.getInstance(context).uploadDao()
             val task = dao.getTaskById(taskId)
@@ -790,9 +825,180 @@ class BatchUploaderPlugin : Plugin() {
     @PluginMethod
     fun setThemePreference(call: PluginCall) {
         val rawTheme = call.getString("theme")?.trim()?.lowercase().orEmpty()
-        val theme = if (rawTheme == "light") "light" else "dark"
+        val theme = when (rawTheme) {
+            "light", "crimson-oneui", "noir", "nocturne", "dark" -> rawTheme
+            else -> "dark"
+        }
         (activity as? MainActivity)?.updateThemePreference(theme)
         call.resolve(JSObject().put("ok", true))
+    }
+
+    @PluginMethod
+    fun getNotificationDiagnostics(call: PluginCall) {
+        val diag = AppNotificationManager.getReadinessDiagnostics(context)
+        call.resolve(diagnosticsToJsObject(diag))
+    }
+
+    @PluginMethod
+    fun requestNotificationPermission(call: PluginCall) {
+        val hostActivity = activity as? MainActivity
+        if (hostActivity == null) {
+            val diag = AppNotificationManager.getReadinessDiagnostics(context)
+            call.resolve(
+                diagnosticsToJsObject(diag)
+                    .put("granted", diag.postNotificationsGranted)
+                    .put("openSettingsRecommended", !diag.postNotificationsGranted)
+            )
+            return
+        }
+
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            AppNotificationManager.hasPostNotificationPermission(context)
+        ) {
+            val diag = AppNotificationManager.getReadinessDiagnostics(context)
+            call.resolve(
+                diagnosticsToJsObject(diag)
+                    .put("granted", true)
+                    .put("openSettingsRecommended", !diag.areNotificationsEnabled || !diag.headsUpReady)
+            )
+            return
+        }
+
+        val canShowRationaleBefore = ActivityCompat.shouldShowRequestPermissionRationale(
+            hostActivity,
+            android.Manifest.permission.POST_NOTIFICATIONS
+        )
+        hostActivity.requestNotificationPermissionFromPlugin { granted ->
+            val diag = AppNotificationManager.getReadinessDiagnostics(context)
+            val canShowRationaleAfter = ActivityCompat.shouldShowRequestPermissionRationale(
+                hostActivity,
+                android.Manifest.permission.POST_NOTIFICATIONS
+            )
+            val openSettingsRecommended = !granted && !canShowRationaleBefore && !canShowRationaleAfter
+            call.resolve(
+                diagnosticsToJsObject(diag)
+                    .put("granted", granted)
+                    .put("openSettingsRecommended", openSettingsRecommended)
+            )
+        }
+    }
+
+    @PluginMethod
+    fun openNotificationSettings(call: PluginCall) {
+        val requestedChannel = call.getString("channelId")?.takeIf { it.isNotBlank() }
+            ?: NotificationPolicy.ALERTS_HIGH_CHANNEL_ID
+        val intent = AppNotificationManager.buildOpenAppSettingsIntent(context, requestedChannel)
+        BiometricSessionManager.pushExternalSystemActivity()
+        try {
+            startActivityForResult(call, intent, "handleNotificationSettingsResult")
+        } catch (_: Exception) {
+            BiometricSessionManager.popExternalSystemActivity()
+            try {
+                BiometricSessionManager.pushExternalSystemActivity()
+                startActivityForResult(
+                    call,
+                    AppNotificationManager.buildOpenAppSettingsIntent(context, null),
+                    "handleNotificationSettingsResult"
+                )
+            } catch (e: Exception) {
+                BiometricSessionManager.popExternalSystemActivity()
+                call.reject(e.message ?: "Tidak dapat membuka pengaturan notifikasi sistem.")
+            }
+        }
+    }
+
+    @ActivityCallback
+    private fun handleNotificationSettingsResult(call: PluginCall?, @Suppress("UNUSED_PARAMETER") result: ActivityResult) {
+        BiometricSessionManager.popExternalSystemActivity()
+        if (call == null) return
+        val diag = AppNotificationManager.getReadinessDiagnostics(context)
+        call.resolve(diagnosticsToJsObject(diag))
+    }
+
+    @PluginMethod
+    fun openBatteryOptimizationSettings(call: PluginCall) {
+        BiometricSessionManager.pushExternalSystemActivity()
+        val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+        try {
+            startActivityForResult(call, intent, "handleBatterySettingsResult")
+        } catch (_: Exception) {
+            BiometricSessionManager.popExternalSystemActivity()
+            try {
+                BiometricSessionManager.pushExternalSystemActivity()
+                val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = Uri.fromParts("package", context.packageName, null)
+                }
+                startActivityForResult(call, fallback, "handleBatterySettingsResult")
+            } catch (e: Exception) {
+                BiometricSessionManager.popExternalSystemActivity()
+                call.reject(e.message ?: "Tidak dapat membuka pengaturan baterai perangkat.")
+            }
+        }
+    }
+
+    @ActivityCallback
+    private fun handleBatterySettingsResult(call: PluginCall?, @Suppress("UNUSED_PARAMETER") result: ActivityResult) {
+        BiometricSessionManager.popExternalSystemActivity()
+        if (call == null) return
+        val diag = AppNotificationManager.getReadinessDiagnostics(context)
+        call.resolve(diagnosticsToJsObject(diag))
+    }
+
+    @PluginMethod
+    fun sendTestHeadsUpNotification(call: PluginCall) {
+        val sent = AppNotificationManager.sendTestHeadsUpNotification(context)
+        val diag = AppNotificationManager.getReadinessDiagnostics(context)
+        call.resolve(
+            JSObject()
+                .put("sent", sent)
+                .put("diagnostics", diagnosticsToJsObject(diag))
+        )
+    }
+
+    @PluginMethod
+    fun getPendingNotificationAction(call: PluginCall) {
+        val pending = AppNotificationManager.consumePendingTapPayload()
+        if (pending == null) {
+            call.resolve(JSObject().put("hasPending", false))
+        } else {
+            call.resolve(
+                tapPayloadToJsObject(pending)
+                    .put("hasPending", true)
+            )
+        }
+    }
+
+    fun emitNotificationOpened(payload: NotificationTapPayload) {
+        notifyListeners("notificationOpened", tapPayloadToJsObject(payload))
+    }
+
+    private fun tapPayloadToJsObject(payload: NotificationTapPayload): JSObject {
+        return JSObject()
+            .put("taskId", payload.taskId)
+            .put("targetTab", payload.targetTab)
+            .put("eventType", payload.eventType)
+            .apply {
+                payload.commitSha?.let { put("commitSha", it) }
+                payload.commitUrl?.let { put("commitUrl", it) }
+            }
+    }
+
+    private fun diagnosticsToJsObject(diag: NotificationReadiness): JSObject {
+        return JSObject()
+            .put("sdkInt", diag.sdkInt)
+            .put("postNotificationsGranted", diag.postNotificationsGranted)
+            .put("areNotificationsEnabled", diag.areNotificationsEnabled)
+            .put("alertsChannelImportance", diag.alertsChannelImportance)
+            .put("statusChannelImportance", diag.statusChannelImportance)
+            .put("progressChannelImportance", diag.progressChannelImportance)
+            .put("dndActive", diag.dndActive)
+            .put("ignoringBatteryOptimizations", diag.ignoringBatteryOptimizations)
+            .put("headsUpReady", diag.headsUpReady)
+            .put("statusSummary", diag.statusSummary)
+            .put("alertsChannelId", NotificationPolicy.ALERTS_HIGH_CHANNEL_ID)
+            .put("statusChannelId", NotificationPolicy.STATUS_HIGH_CHANNEL_ID)
+            .put("progressChannelId", NotificationPolicy.PROGRESS_CHANNEL_ID)
+            .put("manufacturer", Build.MANUFACTURER ?: "unknown")
     }
 
     private fun extractPatterns(arr: JSArray?): List<String> {
@@ -803,5 +1009,12 @@ class BatchUploaderPlugin : Plugin() {
             if (s.isNotEmpty()) out.add(s)
         }
         return out
+    }
+
+    companion object {
+        @Volatile
+        private var activeInstance: BatchUploaderPlugin? = null
+
+        fun getActiveInstance(): BatchUploaderPlugin? = activeInstance
     }
 }

@@ -47,6 +47,41 @@
       type="font/woff2"
       crossorigin
     />
+    <link
+      rel="preload"
+      href="/fonts/plus-jakarta-sans/plus-jakarta-sans-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/fonts/inter/inter-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/fonts/dm-sans/dm-sans-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/fonts/dm-serif-display/dm-serif-display-latin-400.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/fonts/italianno/italianno-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <link rel="preload" href="/assets/brand/H56.jpg" as="image" />
     <style id="gbu-boot-splash-style">
       html[data-native-shell="1"] #gbu-boot-splash {
@@ -78,6 +113,29 @@
           linear-gradient(to right, rgba(0, 0, 0, 0.045) 1px, transparent 1px),
           linear-gradient(to bottom, rgba(0, 0, 0, 0.045) 1px, transparent 1px);
       }
+      html[data-theme="crimson-oneui"] #gbu-boot-splash {
+        background-color: #080808;
+        background-image:
+          radial-gradient(circle at 18% 12%, rgba(163, 19, 39, 0.24), transparent 45%),
+          radial-gradient(circle at 82% 85%, rgba(101, 13, 24, 0.26), transparent 50%),
+          linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+        background-size: auto, auto, 64px 64px, 64px 64px;
+      }
+      html[data-theme="noir"] #gbu-boot-splash {
+        background-color: #050507;
+        background-image:
+          radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+        background-size: 24px 24px;
+      }
+      html[data-theme="nocturne"] #gbu-boot-splash {
+        background-color: #050706;
+        background-image:
+          radial-gradient(ellipse at 78% 6%, rgba(62, 86, 66, 0.14), transparent 42%),
+          radial-gradient(ellipse at 12% 82%, rgba(36, 58, 42, 0.12), transparent 46%),
+          linear-gradient(145deg, #050706 0%, #080c09 48%, #050706 100%);
+        background-size: auto;
+      }
       #gbu-boot-splash .gbu-splash-card {
         width: 100%;
         max-width: 440px;
@@ -103,6 +161,24 @@
         border-color: #000000;
         box-shadow: 6px 6px 0 #000000;
       }
+      html[data-theme="crimson-oneui"] #gbu-boot-splash .gbu-splash-emblem {
+        background: #141417;
+        border-radius: 26px;
+        border: 1px solid rgba(163, 19, 39, 0.55);
+        box-shadow: 0 20px 44px rgba(0, 0, 0, 0.65), 0 0 28px rgba(163, 19, 39, 0.25);
+      }
+      html[data-theme="noir"] #gbu-boot-splash .gbu-splash-emblem {
+        background: #121215;
+        border-radius: 18px;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.72);
+      }
+      html[data-theme="nocturne"] #gbu-boot-splash .gbu-splash-emblem {
+        background: linear-gradient(145deg, rgba(18, 24, 20, 0.94), rgba(8, 11, 9, 0.98));
+        border-radius: 24px;
+        border: 1px solid rgba(167, 187, 168, 0.38);
+        box-shadow: 0 26px 60px rgba(0, 0, 0, 0.65), 0 0 36px rgba(88, 121, 91, 0.14);
+      }
       #gbu-boot-splash .gbu-splash-logo {
         width: 100%;
         height: 100%;
@@ -112,6 +188,11 @@
       }
       html[data-theme="light"] #gbu-boot-splash .gbu-splash-logo {
         filter: contrast(1.02);
+      }
+      html[data-theme="crimson-oneui"] #gbu-boot-splash .gbu-splash-logo,
+      html[data-theme="noir"] #gbu-boot-splash .gbu-splash-logo,
+      html[data-theme="nocturne"] #gbu-boot-splash .gbu-splash-logo {
+        border-radius: 16px;
       }
       #gbu-boot-splash .gbu-splash-title {
         margin: 24px 0 0;
@@ -125,6 +206,24 @@
       html[data-theme="light"] #gbu-boot-splash .gbu-splash-title {
         color: #000000;
       }
+      html[data-theme="crimson-oneui"] #gbu-boot-splash .gbu-splash-title {
+        font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        color: #f5f5f7;
+      }
+      html[data-theme="noir"] #gbu-boot-splash .gbu-splash-title {
+        font-family: "Inter", system-ui, sans-serif;
+        font-weight: 700;
+        letter-spacing: -0.03em;
+        color: #fafafa;
+      }
+      html[data-theme="nocturne"] #gbu-boot-splash .gbu-splash-title {
+        font-family: "DM Serif Display", Georgia, serif;
+        font-weight: 400;
+        letter-spacing: -0.03em;
+        color: #e8ece7;
+      }
       #gbu-boot-splash .gbu-splash-subtitle {
         margin: 10px 0 0;
         font-family: "Space Mono", ui-monospace, monospace;
@@ -136,6 +235,20 @@
       }
       html[data-theme="light"] #gbu-boot-splash .gbu-splash-subtitle {
         color: #525252;
+      }
+      html[data-theme="crimson-oneui"] #gbu-boot-splash .gbu-splash-subtitle {
+        font-family: "Inter", system-ui, sans-serif;
+        color: #a1a1aa;
+        letter-spacing: 0.01em;
+      }
+      html[data-theme="noir"] #gbu-boot-splash .gbu-splash-subtitle {
+        font-family: "Inter", system-ui, sans-serif;
+        color: #a1a1aa;
+      }
+      html[data-theme="nocturne"] #gbu-boot-splash .gbu-splash-subtitle {
+        font-family: "DM Sans", system-ui, sans-serif;
+        color: #91a895;
+        letter-spacing: 0.08em;
       }
       #gbu-boot-splash .gbu-splash-progress-track {
         position: relative;
@@ -150,6 +263,23 @@
         background: #e2e2df;
         border-color: #b5b5b0;
       }
+      html[data-theme="crimson-oneui"] #gbu-boot-splash .gbu-splash-progress-track {
+        height: 5px;
+        border-radius: 9999px;
+        background: #18181b;
+        border-color: rgba(163, 19, 39, 0.35);
+      }
+      html[data-theme="noir"] #gbu-boot-splash .gbu-splash-progress-track {
+        border-radius: 9999px;
+        background: #16161a;
+        border-color: rgba(255, 255, 255, 0.14);
+      }
+      html[data-theme="nocturne"] #gbu-boot-splash .gbu-splash-progress-track {
+        height: 4px;
+        border-radius: 9999px;
+        background: #0e1310;
+        border-color: rgba(190, 207, 192, 0.16);
+      }
       #gbu-boot-splash .gbu-splash-progress-bar {
         position: absolute;
         top: 0;
@@ -161,6 +291,18 @@
       }
       html[data-theme="light"] #gbu-boot-splash .gbu-splash-progress-bar {
         background: #000000;
+      }
+      html[data-theme="crimson-oneui"] #gbu-boot-splash .gbu-splash-progress-bar {
+        border-radius: 9999px;
+        background: linear-gradient(90deg, #650d18, #a31327, #be1830);
+      }
+      html[data-theme="noir"] #gbu-boot-splash .gbu-splash-progress-bar {
+        border-radius: 9999px;
+        background: #ffffff;
+      }
+      html[data-theme="nocturne"] #gbu-boot-splash .gbu-splash-progress-bar {
+        border-radius: 9999px;
+        background: linear-gradient(90deg, #3f624b, #657d68, #91a895);
       }
       @keyframes gbuBootFadeIn {
         from {
@@ -202,20 +344,37 @@
           document.documentElement.dataset.nativeShell = '1';
         }
         var savedTheme = localStorage.getItem('ex8-theme');
+        var validThemes = ['dark', 'light', 'crimson-oneui', 'noir', 'nocturne'];
         var resolvedTheme =
-          savedTheme === 'light' || savedTheme === 'dark'
+          validThemes.indexOf(savedTheme) !== -1
             ? savedTheme
             : window.matchMedia &&
                 window.matchMedia('(prefers-color-scheme: light)').matches
               ? 'light'
               : 'dark';
         document.documentElement.dataset.theme = resolvedTheme;
+        var themeBarColors = {
+          light: '#f4f4f2',
+          dark: '#000000',
+          'crimson-oneui': '#0e0e11',
+          noir: '#09090d',
+          nocturne: '#090d0b',
+        };
         var meta = document.querySelector('meta[name="theme-color"]');
         if (meta) {
-          meta.setAttribute(
-            'content',
-            resolvedTheme === 'light' ? '#f4f4f2' : '#000000'
-          );
+          meta.setAttribute('content', themeBarColors[resolvedTheme] || '#000000');
+        }
+        var rawOpts = localStorage.getItem('ex8-theme-options');
+        if (rawOpts) {
+          var opts = JSON.parse(rawOpts);
+          if (opts && typeof opts === 'object') {
+            if (opts.glow === false) document.documentElement.dataset.glow = 'false';
+            if (opts.glass === false) document.documentElement.dataset.glass = 'false';
+            if (opts.reducedMotion === true) document.documentElement.dataset.reducedMotion = 'true';
+            if (typeof opts.glowIntensity === 'number') {
+              document.documentElement.style.setProperty('--glow-intensity', String(opts.glowIntensity / 100));
+            }
+          }
         }
       } catch (e) {}
     </script>

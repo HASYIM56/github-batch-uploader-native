@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView
+    x:Class="Hasyim56.BatchUploader.Maui.Controls.FullscreenMenuOverlayView"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:Hasyim56.BatchUploader.Maui.Core.ViewModels;assembly=Hasyim56.BatchUploader.Maui.Core"
+    x:DataType="vm:MainShellViewModel"
+    IsVisible="{Binding IsMenuOpen}">
+
+    <Grid BackgroundColor="{DynamicResource AppBgColor}" Padding="20,24">
+        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="16">
+
+            <Grid ColumnDefinitions="*,Auto">
+                <VerticalStackLayout>
+                    <Label Text="NAVIGASI STUDIO" Style="{StaticResource EyebrowLabel}" />
+                    <Label Text="GITHUB BATCH UPLOADER" Style="{StaticResource DisplayHeadingLabel}" FontSize="20" />
+                </VerticalStackLayout>
+                <Button
+                    Grid.Column="1"
+                    Text="TUTUP ×"
+                    Style="{StaticResource GhostCompactButton}"
+                    Command="{Binding CloseMenuCommand}" />
+            </Grid>
+
+            <VerticalStackLayout Grid.Row="1" Spacing="10" VerticalOptions="Center">
+                <Button
+                    Text="01 · WORKSPACE UPLOAD"
+                    Style="{StaticResource SecondaryActionButton}"
+                    Command="{Binding NavigateCommand}"
+                    CommandParameter="workspace" />
+                <Button
+                    Text="02 · GITHUB EXPLORER"
+                    Style="{StaticResource SecondaryActionButton}"
+                    Command="{Binding NavigateCommand}"
+                    CommandParameter="explorer" />
+                <Button
+                    Text="03 · RIWAYAT COMMIT"
+                    Style="{StaticResource SecondaryActionButton}"
+                    Command="{Binding NavigateCommand}"
+                    CommandParameter="history" />
+                <Button
+                    Text="04 · PENGATURAN &amp; DIAGNOSTIK"
+                    Style="{StaticResource SecondaryActionButton}"
+                    Command="{Binding NavigateCommand}"
+                    CommandParameter="settings" />
+                <Button
+                    Text="05 · THEME SELECTOR (5 TEMA)"
+                    Style="{StaticResource PrimaryActionButton}"
+                    Command="{Binding OpenThemeModalCommand}" />
+            </VerticalStackLayout>
+
+            <VerticalStackLayout Grid.Row="2" Spacing="4">
+                <Label Text="H56 Studio · Octokit.NET Engine" Style="{StaticResource MonoCodeLabel}" TextColor="{DynamicResource AppMutedColor}" />
+            </VerticalStackLayout>
+        </Grid>
+    </Grid>
+</ContentView>

@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:Hasyim56.BatchUploader.Maui.Core.ViewModels;assembly=Hasyim56.BatchUploader.Maui.Core"
+    xmlns:models="clr-namespace:Hasyim56.BatchUploader.Maui.Core.Models;assembly=Hasyim56.BatchUploader.Maui.Core"
+    xmlns:controls="clr-namespace:Hasyim56.BatchUploader.Maui.Controls"
+    x:Class="Hasyim56.BatchUploader.Maui.Views.RepositoryManagementPage"
+    x:DataType="vm:RepositoryManagementViewModel"
+    Title="{Binding Title}">
+
+    <RefreshView IsRefreshing="{Binding IsLoading}" Command="{Binding LoadRepositoriesCommand}">
+        <ScrollView>
+            <VerticalStackLayout Padding="16" Spacing="16">
+
+                <!-- Secure Token Store Card -->
+                <Border Style="{StaticResource SurfaceCardBorder}">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="GitHub Secure Token (Android Keystore)" Style="{StaticResource SectionHeadingLabel}" />
+                        <Label Text="{Binding AuthenticatedLogin, StringFormat='Akun: {0}'}" Style="{StaticResource BodyLabel}" />
+                        <Label Text="{Binding MaskedTokenPreview, StringFormat='Token tersimpan: {0}'}" Style="{StaticResource MonoCodeLabel}" />
+
+                        <Entry
+                            Placeholder="Masukkan GitHub PAT (disimpan terenkripsi, tidak pernah ditampilkan ulang)"
+                            IsPassword="True"
+                            Text="{Binding PatInput}" />
+
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <Button
+                                Grid.Column="0"
+                                Text="Simpan &amp; Validasi"
+                                Style="{StaticResource PrimaryActionButton}"
+                                Command="{Binding SaveTokenCommand}" />
+                            <Button
+                                Grid.Column="1"
+                                Text="Hapus PAT"
+                                Style="{StaticResource DangerActionButton}"
+                                Command="{Binding ClearTokenCommand}" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Create Repository Card -->
+                <Border Style="{StaticResource SurfaceCardBorder}">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="Buat Repository Baru" Style="{StaticResource SectionHeadingLabel}" />
+                        <Entry Placeholder="Nama repository baru" Text="{Binding NewRepoName}" />
+                        <Entry Placeholder="Deskripsi (opsional)" Text="{Binding NewRepoDescription}" />
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Grid.Column="0" Text="Repository Private" Style="{StaticResource BodyLabel}" VerticalOptions="Center" />
+                            <Switch Grid.Column="1" IsToggled="{Binding NewRepoPrivate}" />
+                        </Grid>
+                        <Button
+                            Text="+ Buat Repository"
+                            Style="{StaticResource SecondaryActionButton}"
+                            Command="{Binding CreateRepositoryCommand}" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <controls:StateFeedbackView
+                    IsLoading="{Binding IsLoading}"
+                    HasError="{Binding HasError}"
+                    ErrorMessage="{Binding ErrorMessage}"
+                    IsEmpty="{Binding IsEmpty}"
+                    EmptyMessage="{Binding EmptyMessage}"
+                    EmptyIllustration="empty_queue_illustration.png" />
+
+                <!-- Search & Repository List -->
+                <Border Style="{StaticResource SurfaceCardBorder}">
+                    <VerticalStackLayout Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Label Grid.Column="0" Text="Daftar Repository" Style="{StaticResource SectionHeadingLabel}" VerticalOptions="Center" />
+                            <Button Grid.Column="1" Text="Muat Repo" Style="{StaticResource PrimaryActionButton}" Command="{Binding LoadRepositoriesCommand}" />
+                        </Grid>
+
+                        <Entry Placeholder="Cari nama atau deskripsi repository..." Text="{Binding SearchQuery}" />
+
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Repositories}" Spacing="8">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="models:RepositorySummary">
+                                    <Border Style="{StaticResource ElevatedCardBorder}">
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer
+                                                Command="{Binding Source={RelativeSource AncestorType={x:Type vm:RepositoryManagementViewModel}}, Path=SelectRepositoryCommand}"
+                                                CommandParameter="{Binding .}" />
+                                        </Border.GestureRecognizers>
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                            <VerticalStackLayout Grid.Column="0" Spacing="2">
+                                                <Label Text="{Binding FullName}" FontFamily="{DynamicResource AppBodyBoldFont}" FontSize="15" />
+                                                <Label Text="{Binding DefaultBranch, StringFormat='Default: {0}'}" Style="{StaticResource MonoCodeLabel}" />
+                                            </VerticalStackLayout>
+                                            <controls:StatusBadgeView
+                                                Grid.Column="1"
+                                                VerticalOptions="Center"
+                                                StatusText="{Binding VisibilityLabel}"
+                                                BadgeColor="{DynamicResource AppAccentColor}" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Selected Repo Branches -->
+                <Border Style="{StaticResource SurfaceCardBorder}" IsVisible="{Binding SelectedRepository, Converter={StaticResource ObjectNotNullConverter}}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="Branch Repository Terpilih" Style="{StaticResource SectionHeadingLabel}" />
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding SelectedRepoBranches}" Spacing="6">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="models:BranchSummary">
+                                    <Border Style="{StaticResource ElevatedCardBorder}">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <Label Grid.Column="0" Text="{Binding Name}" Style="{StaticResource MonoCodeLabel}" />
+                                            <Label Grid.Column="1" Text="{Binding IsProtected, StringFormat='Protected: {0}'}" Style="{StaticResource MutedCaptionLabel}" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+
+            </VerticalStackLayout>
+        </ScrollView>
+    </RefreshView>
+</ContentPage>

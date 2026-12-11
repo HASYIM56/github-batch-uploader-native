@@ -1,9 +1,8 @@
 package com.hasyim56.batchuploader.service
 
+import android.annotation.SuppressLint
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -11,12 +10,10 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
-import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
-import androidx.core.content.ContextCompat
-import com.hasyim56.batchuploader.MainActivity
-import com.hasyim56.batchuploader.R
 import com.hasyim56.batchuploader.data.AppDatabase
+import com.hasyim56.batchuploader.notification.AppNotificationManager
+import com.hasyim56.batchuploader.notification.NotificationPolicy
 import com.hasyim56.batchuploader.saf.SafStagingManager
 import com.hasyim56.batchuploader.worker.BatchUploadWorker
 import kotlinx.coroutines.CoroutineScope
@@ -194,14 +191,17 @@ class BatchUploadForegroundService : Service() {
                     notifyProgressSafe(taskId, pct, title, subtitle)
                 }
 
+                val repoLabel = current?.let { "${it.owner}/${it.repo}" } ?: "GitHub Repository"
                 when (outcome) {
                     is ExecutionOutcome.Completed -> {
-                        val sub = if (outcome.commitSha == "dry-run") {
-                            "Simulasi Dry Run selesai."
-                        } else {
-                            "Commit ${outcome.commitSha.take(7)} berhasil."
-                        }
-                        postFinalNotification("Upload Selesai ✓", sub)
+                        AppNotificationManager.notifyUploadCompleted(
+                            context = applicationContext,
+                            taskId = taskId,
+                            repoLabel = repoLabel,
+                            commitSha = outcome.commitSha,
+                            commitUrl = outcome.commitUrl,
+                            isDryRun = outcome.commitSha == "dry-run"
+                        )
                     }
                     is ExecutionOutcome.RetryNeeded -> {
                         val task = dao.getTaskById(taskId)
@@ -217,11 +217,24 @@ class BatchUploadForegroundService : Service() {
                                 replaceExisting = true,
                                 triggeredByUserResume = false
                             )
+                            AppNotificationManager.notifyUploadRetryWaiting(
+                                context = applicationContext,
+                                taskId = taskId,
+                                repoLabel = "${task.owner}/${task.repo}",
+                                reason = outcome.reason
+                            )
                         }
-                        postFinalNotification("Menunggu Jaringan", outcome.reason)
                     }
                     is ExecutionOutcome.Failed -> {
-                        postFinalNotification("Upload Gagal", outcome.errorMessage)
+                        AppNotificationManager.notifyUploadFailed(
+                            context = applicationContext,
+                            taskId = taskId,
+                            repoLabel = repoLabel,
+                            errorMessage = outcome.errorMessage
+                        )
+                    }
+                    is ExecutionOutcome.Cancelled -> {
+                        AppNotificationManager.cancelTaskNotifications(applicationContext, taskId)
                     }
                     else -> Unit
                 }
@@ -235,15 +248,19 @@ class BatchUploadForegroundService : Service() {
         return START_REDELIVER_INTENT
     }
 
+    @SuppressLint("MissingPermission")
     private fun notifyProgressSafe(taskId: String, pct: Int, title: String, subtitle: String) {
+        if (!AppNotificationManager.hasPostNotificationPermission(applicationContext)) return
         try {
             val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             mgr.notify(
                 NOTIFICATION_ID,
                 buildNotification(applicationContext, taskId, pct, title, subtitle)
             )
-        } catch (_: Exception) {
+        } catch (_: SecurityException) {
             // Ignore missing POST_NOTIFICATIONS runtime grant
+        } catch (_: Exception) {
+            // Ignore transient notification manager errors
         }
     }
 
@@ -303,32 +320,9 @@ class BatchUploadForegroundService : Service() {
         }
     }
 
-    private fun postFinalNotification(title: String, message: String) {
-        try {
-            val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            val openIntent = PendingIntent.getActivity(
-                this,
-                0,
-                Intent(this, MainActivity::class.java),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            val notif = NotificationCompat.Builder(this, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_stat_upload)
-                .setColor(ContextCompat.getColor(this, R.color.ic_notification_color))
-                .setContentTitle(title)
-                .setContentText(message)
-                .setAutoCancel(true)
-                .setContentIntent(openIntent)
-                .build()
-            mgr.notify(NOTIFICATION_ID + 1, notif)
-        } catch (_: Exception) {
-            // Ignore missing POST_NOTIFICATIONS runtime grant
-        }
-    }
-
     companion object {
-        const val CHANNEL_ID = "gh_batch_upload_channel"
-        const val NOTIFICATION_ID = 5601
+        const val CHANNEL_ID = NotificationPolicy.PROGRESS_CHANNEL_ID
+        const val NOTIFICATION_ID = NotificationPolicy.PROGRESS_FOREGROUND_ID
         const val EXTRA_TASK_ID = "extra_task_id"
         const val EXTRA_TRIGGERED_BY_USER_RESUME = "extra_triggered_by_user_resume"
         const val ACTION_PAUSE = "com.hasyim56.batchuploader.ACTION_PAUSE"
@@ -341,6 +335,7 @@ class BatchUploadForegroundService : Service() {
 
         fun start(context: Context, taskId: String, triggeredByUserResume: Boolean = true) {
             BatchUploadWorker.cancel(context, taskId)
+            AppNotificationManager.cancelAlertForTask(context, taskId)
             val intent = Intent(context, BatchUploadForegroundService::class.java).apply {
                 putExtra(EXTRA_TASK_ID, taskId)
                 putExtra(EXTRA_TRIGGERED_BY_USER_RESUME, triggeredByUserResume)
@@ -353,20 +348,7 @@ class BatchUploadForegroundService : Service() {
         }
 
         fun ensureChannel(context: Context) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val mgr = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                if (mgr.getNotificationChannel(CHANNEL_ID) == null) {
-                    val channel = NotificationChannel(
-                        CHANNEL_ID,
-                        "Sinkronisasi GitHub Batch Upload",
-                        NotificationManager.IMPORTANCE_LOW
-                    ).apply {
-                        description = "Menampilkan progress upload batch file ke GitHub di latar belakang"
-                        setShowBadge(false)
-                    }
-                    mgr.createNotificationChannel(channel)
-                }
-            }
+            AppNotificationManager.ensureChannels(context)
         }
 
         fun buildNotification(
@@ -376,45 +358,13 @@ class BatchUploadForegroundService : Service() {
             title: String,
             subtitle: String
         ): Notification {
-            ensureChannel(context)
-            val taskCodeBase = ((taskId.hashCode() and 0x0FFFFFFF) % 50000) * 2
-            val openIntent = PendingIntent.getActivity(
-                context,
-                1,
-                Intent(context, MainActivity::class.java),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            return AppNotificationManager.buildProgressNotification(
+                context = context,
+                taskId = taskId,
+                progress = progress,
+                title = title,
+                subtitle = subtitle
             )
-            val pauseIntent = PendingIntent.getService(
-                context,
-                2000 + taskCodeBase,
-                Intent(context, BatchUploadForegroundService::class.java).apply {
-                    action = ACTION_PAUSE
-                    putExtra(EXTRA_TASK_ID, taskId)
-                },
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            val cancelIntent = PendingIntent.getService(
-                context,
-                2001 + taskCodeBase,
-                Intent(context, BatchUploadForegroundService::class.java).apply {
-                    action = ACTION_CANCEL
-                    putExtra(EXTRA_TASK_ID, taskId)
-                },
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-
-            return NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_stat_upload)
-                .setColor(ContextCompat.getColor(context, R.color.ic_notification_color))
-                .setContentTitle(title)
-                .setContentText(subtitle)
-                .setOngoing(true)
-                .setOnlyAlertOnce(true)
-                .setProgress(100, progress.coerceIn(0, 100), progress <= 0)
-                .setContentIntent(openIntent)
-                .addAction(0, "Jeda", pauseIntent)
-                .addAction(0, "Batal", cancelIntent)
-                .build()
         }
     }
 }

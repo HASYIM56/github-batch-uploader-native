@@ -5,6 +5,8 @@
 # Keep AndroidManifest entry points and WorkManager reflection constructor
 -keep class com.hasyim56.batchuploader.MainActivity
 -keep class com.hasyim56.batchuploader.service.BatchUploadForegroundService
+-keep class com.hasyim56.batchuploader.notification.** { *; }
+-keep class com.hasyim56.batchuploader.uploadmethod.** { *; }
 -keepclassmembers class * extends androidx.work.ListenableWorker {
     public <init>(android.content.Context, androidx.work.WorkerParameters);
 }
@@ -36,6 +38,15 @@
 -dontwarn com.google.api.client.http.**
 -dontwarn com.google.errorprone.annotations.**
 -dontwarn org.joda.time.**
+
+# Keep Biometric security module, AndroidX Biometric, and Go Mobile (bbolt) AAR bindings
+-keep class com.hasyim56.batchuploader.biometric.** { *; }
+-keep class com.hasyim56.batchuploader.biometricdb.** { *; }
+-keep class biometricdb.** { *; }
+-keep class go.** { *; }
+-dontwarn com.hasyim56.batchuploader.biometricdb.**
+-dontwarn biometricdb.**
+-dontwarn go.**
 
 # Third-party library warnings safely ignored in release shrinking
 -dontwarn okhttp3.**

@@ -14,10 +14,22 @@ import { HistoryView } from './components/HistoryView';
 import { RepoConnectionCard } from './components/RepoConnectionCard';
 import { SplashScreen } from './components/SplashScreen';
 import { StatsBar } from './components/StatsBar';
+import { ThemeSelectorModal } from './components/ThemeSelectorModal';
 import { ToastList, type ToastItem } from './components/ToastList';
 import { TopNavbar } from './components/TopNavbar';
 import { WorkspaceDropzone } from './components/WorkspaceDropzone';
+import { BiometricLockScreen } from './components/BiometricLockScreen';
 import { GitHubExplorerView } from './components/explorer/GitHubExplorerView';
+import {
+  APP_THEMES,
+  applyThemeToDocument,
+  DEFAULT_THEME_VISUAL_OPTIONS,
+  getThemeDefinition,
+  persistTheme,
+  persistThemeOptions,
+  readStoredThemeOptions,
+  sanitizeThemeOptions,
+} from './core/themes';
 import {
   APP_CONFIG,
   computeQueueStats,
@@ -46,6 +58,7 @@ import {
   transitionTaskStatus,
 } from './core/taskManager';
 import type {
+  AppThemeId,
   BackgroundSyncPolicy,
   BackgroundTask,
   BatterySnapshot,
@@ -61,19 +74,29 @@ import type {
   RepoInfo,
   RepoOption,
   RepoVisibility,
+  ThemeVisualOptions,
 } from './core/types';
 import {
   BatchUploaderNative,
+  consumePendingNotificationAction,
   fetchTasksFromExpressBackend,
   getBatterySnapshot,
   getNetworkSnapshot,
   initializeNativeShell,
   isNativeAndroid,
+  type NotificationOpenedEvent,
   notifyNativeAppReady,
   resolvePreferredTheme,
   syncNativeThemeBar,
   syncTaskToExpressBackend,
 } from './native/capacitorBridge';
+import {
+  BiometricAuthNative,
+  type BiometricSecurityState,
+  fetchBiometricSecurityState,
+  initWebBiometricBootLock,
+  lockBiometricNow,
+} from './native/biometricBridge';
 import {
   idbDeleteTask,
   idbLoadAllTasks,
@@ -85,6 +108,19 @@ import {
   saveCommitHistoryToLocalStorage,
   saveSettingsToLocalStorage,
 } from './native/indexedDbStore';
+import type {
+  OctokitBatchCallbacks,
+  OctokitBatchTask,
+  UploadMethodId,
+} from './uploadProviders/IGitHubUploadProvider';
+import { octokitBatchUploadProvider } from './uploadProviders/GitHubBatchUploadProvider';
+import { OctokitBatchUploadNative } from './uploadProviders/OctokitNativeBridge';
+import {
+  OCTOKIT_NET_UPLOAD_METHOD_ID,
+  uploadMethodResolver,
+} from './uploadProviders/UploadMethodResolver';
+import { UploadMethodSelector } from './uploadProviders/UploadMethodSelector';
+import { OctokitBatchTasksCard } from './uploadProviders/OctokitBatchTasksCard';
 
 interface CollectedInputFile {
   file?: File;
@@ -103,9 +139,15 @@ export default function App() {
   const initialSettings = useMemo(() => loadSettingsFromLocalStorage(), []);
 
   // Navigation, Theme & View State
-  const [theme, setTheme] = useState<'dark' | 'light'>(() =>
-    resolvePreferredTheme()
+  const [theme, setTheme] = useState<AppThemeId>(() => resolvePreferredTheme());
+  const [themeOptions, setThemeOptions] = useState<ThemeVisualOptions>(() =>
+    readStoredThemeOptions()
   );
+  const [previewOverride, setPreviewOverride] = useState<{
+    theme: AppThemeId;
+    options: ThemeVisualOptions;
+  } | null>(null);
+  const [isThemeSelectorOpen, setIsThemeSelectorOpen] = useState(false);
   const [showWebSplash, setShowWebSplash] = useState<boolean>(() => !nativeAndroid);
   const [isAppReady, setIsAppReady] = useState<boolean>(false);
   const [activeNav, setActiveNav] = useState<NavSection>('workspace');
@@ -165,6 +207,10 @@ export default function App() {
   // Queue, Tasks, History, Logs, Device Telemetry
   const [files, setFiles] = useState<QueuedFileItem[]>([]);
   const [tasks, setTasks] = useState<BackgroundTask[]>([]);
+  const [uploadMethod, setUploadMethod] = useState<UploadMethodId>(() =>
+    uploadMethodResolver.loadSelectedMethod()
+  );
+  const [octokitTasks, setOctokitTasks] = useState<OctokitBatchTask[]>([]);
   const [commitHistory, setCommitHistory] = useState<CommitHistoryItem[]>(() =>
     loadCommitHistoryFromLocalStorage()
   );
@@ -187,6 +233,13 @@ export default function App() {
     mode: 'message',
     content: '',
   });
+  const [biometricState, setBiometricState] =
+    useState<BiometricSecurityState | null>(() =>
+      nativeAndroid ? null : initWebBiometricBootLock()
+    );
+  const webHiddenAtRef = useRef<number | null>(null);
+  const biometricStateRef = useRef<BiometricSecurityState | null>(biometricState);
+  biometricStateRef.current = biometricState;
 
   // Runtime refs for pause/cancel/active task orchestration
   const activeAbortRef = useRef<AbortController | null>(null);
@@ -208,6 +261,13 @@ export default function App() {
   const hasHydratedNativePatRef = useRef(false);
   const patPersistTimerRef = useRef<number | null>(null);
   const fileIdSeqRef = useRef(0);
+
+  const navigateToNav = useCallback((nav: NavSection) => {
+    setActiveNav(nav);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, []);
 
   const addLog = useCallback((message: string, type: LogLevel = 'info') => {
     const time = new Date().toTimeString().split(' ')[0];
@@ -260,24 +320,54 @@ export default function App() {
     [soundFx]
   );
 
-  // Sync EX8 theme (Invert dark/light) to document root, meta theme-color & native bar
+  const effectiveTheme = previewOverride?.theme ?? theme;
+  const effectiveThemeOptions = previewOverride?.options ?? themeOptions;
+
+  // Apply committed OR live-preview theme + visual options to document & native bar
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) {
-      meta.setAttribute('content', theme === 'light' ? '#f4f4f2' : '#000000');
+    applyThemeToDocument(effectiveTheme, effectiveThemeOptions);
+    if (!previewOverride) {
+      persistTheme(theme);
+      persistThemeOptions(themeOptions);
     }
-    try {
-      localStorage.setItem('ex8-theme', theme);
-    } catch {
-      // Ignore storage quota failure
-    }
-    syncNativeThemeBar(theme);
-  }, [theme]);
+    syncNativeThemeBar(effectiveTheme);
+  }, [effectiveTheme, effectiveThemeOptions, previewOverride, theme, themeOptions]);
 
   const toggleTheme = useCallback(() => {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
-  }, []);
+    setTheme((prev) => {
+      const idx = APP_THEMES.findIndex((t) => t.id === prev);
+      const next = APP_THEMES[(idx + 1) % APP_THEMES.length];
+      showToast(`Tema aktif: ${next.name}`, 'info');
+      return next.id;
+    });
+  }, [showToast]);
+
+  const handleSelectThemeCommitted = useCallback(
+    (nextTheme: AppThemeId, nextOptions?: ThemeVisualOptions) => {
+      const def = getThemeDefinition(nextTheme);
+      setTheme(def.id);
+      if (nextOptions) {
+        setThemeOptions(sanitizeThemeOptions(nextOptions));
+      }
+      setPreviewOverride(null);
+      setIsThemeSelectorOpen(false);
+      showToast(`Tema '${def.name}' diterapkan.`, 'success');
+      addLog(`Tema UI diubah ke '${def.name}'.`, 'info');
+    },
+    [addLog, showToast]
+  );
+
+  const handleUpdateThemeOptions = useCallback(
+    (patch: Partial<ThemeVisualOptions>) => {
+      setThemeOptions((prev) => sanitizeThemeOptions({ ...prev, ...patch }));
+    },
+    []
+  );
+
+  const handleResetThemeOptions = useCallback(() => {
+    setThemeOptions(DEFAULT_THEME_VISUAL_OPTIONS);
+    showToast('Efek visual tema dikembalikan ke bawaan.', 'info');
+  }, [showToast]);
 
   // Persist non-sensitive settings
   useEffect(() => {
@@ -433,26 +523,66 @@ export default function App() {
     });
 
     if (nativeAndroid) {
-      const nativePatPromise = BatchUploaderNative.getPatSecure()
-        .then((res) => {
-          hasHydratedNativePatRef.current = true;
-          setHasNativeStoredPat(res.hasToken);
-          if (res.hasToken && res.token) {
-            setPat((prev) => (prev.trim() ? prev : res.token));
+      const nativeBioPromise = fetchBiometricSecurityState()
+        .then((bioState) => {
+          setBiometricState(bioState);
+          if (bioState.enabled && !bioState.isUnlocked) {
+            return false;
           }
+          return true;
         })
-        .catch(() =>
-          BatchUploaderNative.getPatStatus()
+        .catch(() => true);
+
+      const nativePatPromise = nativeBioPromise.then((canLoadPatNow) => {
+        if (!canLoadPatNow) {
+          return BatchUploaderNative.getPatStatus()
             .then((res) => setHasNativeStoredPat(res.hasToken))
-            .catch(() => {})
-            .finally(() => {
-              hasHydratedNativePatRef.current = true;
-            })
-        );
+            .catch(() => {});
+        }
+        return BatchUploaderNative.getPatSecure()
+          .then((res) => {
+            hasHydratedNativePatRef.current = true;
+            setHasNativeStoredPat(res.hasToken);
+            if (res.hasToken && res.token) {
+              setPat((prev) => (prev.trim() ? prev : res.token));
+            }
+          })
+          .catch(() =>
+            BatchUploaderNative.getPatStatus()
+              .then((res) => setHasNativeStoredPat(res.hasToken))
+              .catch(() => {})
+              .finally(() => {
+                hasHydratedNativePatRef.current = true;
+              })
+          );
+      });
 
       const nativeTasksPromise = BatchUploaderNative.getTasks()
         .then((res) => {
           setTasks(res.tasks || []);
+        })
+        .catch(() => {});
+
+      const applyNotificationNavigation = (ev: NotificationOpenedEvent) => {
+        setActiveNav(ev.targetTab === 'history' ? 'history' : 'workspace');
+        BatchUploaderNative.getTasks()
+          .then((res) => {
+            if (res.tasks) {
+              setTasks(res.tasks);
+            }
+          })
+          .catch(() => {});
+        addLog(
+          `Notifikasi dibuka (${ev.eventType}) → menampilkan ${ev.targetTab === 'history' ? 'Riwayat Commit' : 'Workspace Upload'}.`,
+          'info'
+        );
+      };
+
+      const pendingNotifPromise = consumePendingNotificationAction()
+        .then((pending) => {
+          if (!disposed && pending) {
+            applyNotificationNavigation(pending);
+          }
         })
         .catch(() => {});
 
@@ -465,19 +595,45 @@ export default function App() {
               }
             })
             .catch(() => {});
+          consumePendingNotificationAction()
+            .then((pending) => {
+              if (!disposed && pending) {
+                applyNotificationNavigation(pending);
+              }
+            })
+            .catch(() => {});
         }
       };
       document.addEventListener('visibilitychange', onVisibilityChange);
 
       Promise.allSettled([
+        nativeBioPromise,
         nativePatPromise,
         nativeTasksPromise,
+        pendingNotifPromise,
         metricsPromise,
         fontsReadyPromise,
         minSplashSettlePromise,
       ]).then(() => {
         signalAppReady();
       });
+
+      const bioLockHandlePromise = BiometricAuthNative.addListener(
+        'biometricLockRequired',
+        (ev) => {
+          if (ev.state) {
+            setBiometricState(ev.state);
+          }
+          addLog('Aplikasi dikunci kembali sesuai kebijakan keamanan.', 'warn');
+        }
+      );
+
+      const bioStatusHandlePromise = BiometricAuthNative.addListener(
+        'biometricStatusChanged',
+        (nextState) => {
+          setBiometricState(nextState);
+        }
+      );
 
       const pHandlePromise = BatchUploaderNative.addListener(
         'taskProgress',
@@ -593,6 +749,99 @@ export default function App() {
         }
       );
 
+      const notifHandlePromise = BatchUploaderNative.addListener(
+        'notificationOpened',
+        (ev) => {
+          applyNotificationNavigation(ev);
+        }
+      );
+
+      // Additive isolated native listeners for GitHub Batch Upload (Octokit.NET)
+      OctokitBatchUploadNative.getSelectedUploadMethod()
+        .then((res) => {
+          const resolved = uploadMethodResolver.normalizeMethodId(res.methodId);
+          setUploadMethod(resolved);
+          uploadMethodResolver.saveSelectedMethod(resolved);
+        })
+        .catch(() => {});
+      octokitBatchUploadProvider
+        .loadTasks()
+        .then((loaded) => {
+          if (loaded.length > 0) setOctokitTasks(loaded);
+        })
+        .catch(() => {});
+
+      const octokitTaskHandlePromise = OctokitBatchUploadNative.addListener(
+        'octokitTaskProgress',
+        (ev) => {
+          const updated = ev.task;
+          setProgressPercent(updated.progressPercent);
+          setProgressLabel(updated.currentPhase);
+          setOctokitTasks((prev) => {
+            const exists = prev.some((t) => t.id === updated.id);
+            return exists
+              ? prev.map((t) => (t.id === updated.id ? updated : t))
+              : [updated, ...prev];
+          });
+          if (updated.status === 'completed') {
+            setIsUploading(false);
+            playTone('success');
+            if (updated.commitSha && updated.commitUrl && updated.commitSha !== 'dry-run') {
+              showToast('GitHub Batch Upload (Octokit.NET) selesai!', 'success');
+              setCommitHistory((prev) => {
+                if (prev.some((c) => c.sha === updated.commitSha)) return prev;
+                return [
+                  ...prev,
+                  {
+                    sha: updated.commitSha!,
+                    message: updated.commitMessage,
+                    repo: `${updated.owner}/${updated.repo}`,
+                    branch: updated.branch,
+                    count: updated.completedFiles,
+                    time: new Date().toLocaleTimeString('id-ID'),
+                    url: updated.commitUrl!,
+                  },
+                ];
+              });
+            }
+          } else if (
+            updated.status === 'paused' ||
+            updated.status === 'failed' ||
+            updated.status === 'cancelled'
+          ) {
+            setIsUploading(false);
+            if (updated.status === 'failed') playTone('error');
+          }
+        }
+      );
+
+      const octokitFileHandlePromise = OctokitBatchUploadNative.addListener(
+        'octokitFileStatus',
+        (ev) => {
+          setFiles((prev) =>
+            prev.map((f) =>
+              f.id === ev.fileId
+                ? {
+                    ...f,
+                    status: ev.status,
+                    message: ev.message,
+                    blobSha: ev.blobSha || f.blobSha,
+                    checksumSha256: ev.checksumSha256 || f.checksumSha256,
+                    bytesUploaded: ev.bytesUploaded ?? f.bytesUploaded,
+                  }
+                : f
+            )
+          );
+        }
+      );
+
+      const octokitLogHandlePromise = OctokitBatchUploadNative.addListener(
+        'octokitLogEvent',
+        (ev) => {
+          addLog(ev.message, ev.type);
+        }
+      );
+
       return () => {
         disposed = true;
         window.clearTimeout(failsafeReadyTimer);
@@ -604,8 +853,34 @@ export default function App() {
         pHandlePromise.then((h) => h.remove()).catch(() => {});
         fHandlePromise.then((h) => h.remove()).catch(() => {});
         lHandlePromise.then((h) => h.remove()).catch(() => {});
+        notifHandlePromise.then((h) => h.remove()).catch(() => {});
+        bioLockHandlePromise.then((h) => h.remove()).catch(() => {});
+        bioStatusHandlePromise.then((h) => h.remove()).catch(() => {});
+        octokitTaskHandlePromise.then((h) => h.remove()).catch(() => {});
+        octokitFileHandlePromise.then((h) => h.remove()).catch(() => {});
+        octokitLogHandlePromise.then((h) => h.remove()).catch(() => {});
       };
     } else {
+      const onWebVisibilityChange = () => {
+        const curBio = biometricStateRef.current;
+        if (!curBio || !curBio.enabled || !curBio.lockOnBackground) return;
+        if (document.visibilityState === 'hidden') {
+          webHiddenAtRef.current = Date.now();
+        } else if (
+          document.visibilityState === 'visible' &&
+          webHiddenAtRef.current !== null
+        ) {
+          const awayMs = Date.now() - webHiddenAtRef.current;
+          webHiddenAtRef.current = null;
+          if (awayMs >= curBio.reauthGraceSeconds * 1000) {
+            lockBiometricNow('BACKGROUND_RESUME').then((locked) =>
+              setBiometricState(locked)
+            );
+          }
+        }
+      };
+      document.addEventListener('visibilitychange', onWebVisibilityChange);
+
       // Load persisted web tasks from IndexedDB + Express backend checkpoint
       const webTasksPromise = Promise.all([
         idbLoadAllTasks(),
@@ -633,24 +908,35 @@ export default function App() {
         }
       });
 
+      const octokitWebPromise = octokitBatchUploadProvider
+        .loadTasks()
+        .then((loaded) => {
+          if (loaded.length > 0) {
+            setOctokitTasks(loaded);
+          }
+        })
+        .catch(() => {});
+
       Promise.allSettled([
         webTasksPromise,
+        octokitWebPromise,
         metricsPromise,
         fontsReadyPromise,
         minSplashSettlePromise,
       ]).then(() => {
         signalAppReady();
       });
-    }
 
-    return () => {
-      disposed = true;
-      window.clearTimeout(failsafeReadyTimer);
-      window.removeEventListener('online', onOnline);
-      window.removeEventListener('offline', onOffline);
-      window.clearInterval(metricTimer);
-      cleanupShell();
-    };
+      return () => {
+        disposed = true;
+        window.clearTimeout(failsafeReadyTimer);
+        window.removeEventListener('online', onOnline);
+        window.removeEventListener('offline', onOffline);
+        document.removeEventListener('visibilitychange', onWebVisibilityChange);
+        window.clearInterval(metricTimer);
+        cleanupShell();
+      };
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -664,6 +950,91 @@ export default function App() {
   }, [basePath, keepRootFolder]);
 
   const queueStats = useMemo(() => computeQueueStats(files), [files]);
+  const octokitLfsReport = useMemo(
+    () => octokitBatchUploadProvider.evaluateBatch(files),
+    [files]
+  );
+
+  const handleSelectUploadMethod = useCallback(
+    (nextMethod: UploadMethodId) => {
+      const saved = uploadMethodResolver.saveSelectedMethod(nextMethod);
+      setUploadMethod(saved);
+      if (nativeAndroid) {
+        OctokitBatchUploadNative.setSelectedUploadMethod({
+          methodId: saved,
+        }).catch(() => {});
+      }
+      const desc = uploadMethodResolver.getDescriptor(saved);
+      addLog(`Metode upload dipilih: ${desc.displayName}.`, 'info');
+      showToast(`Metode upload: ${desc.shortLabel}`, 'info');
+    },
+    [addLog, nativeAndroid, showToast]
+  );
+
+  const buildOctokitCallbacks = useCallback(
+    (): OctokitBatchCallbacks => ({
+      onTaskUpdated: (updated) => {
+        setOctokitTasks((prev) => {
+          const exists = prev.some((t) => t.id === updated.id);
+          return exists
+            ? prev.map((t) => (t.id === updated.id ? updated : t))
+            : [updated, ...prev];
+        });
+        if (
+          updated.status === 'completed' ||
+          updated.status === 'paused' ||
+          updated.status === 'failed' ||
+          updated.status === 'cancelled'
+        ) {
+          if (!nativeAndroid) {
+            setIsUploading(false);
+          }
+        }
+      },
+      onFileUpdated: (_taskId, fileId, patch) => {
+        setFiles((prev) =>
+          prev.map((f) => (f.id === fileId ? { ...f, ...patch } : f))
+        );
+      },
+      onProgress: (pct, phase) => {
+        setProgressPercent(pct);
+        setProgressLabel(phase);
+      },
+      onLog: addLog,
+      onRateLimit: setRateLimit,
+      onCompleted: ({ task, commitSha, commitUrl, uploadedCount }) => {
+        setIsUploading(false);
+        playTone('success');
+        if (commitSha && commitUrl && commitSha !== 'dry-run') {
+          setCommitHistory((prev) => {
+            if (prev.some((c) => c.sha === commitSha)) return prev;
+            return [
+              ...prev,
+              {
+                sha: commitSha,
+                message: task.commitMessage,
+                repo: `${task.owner}/${task.repo}`,
+                branch: task.branch,
+                count: uploadedCount,
+                time: new Date().toLocaleTimeString('id-ID'),
+                url: commitUrl,
+              },
+            ];
+          });
+          showToast(
+            `GitHub Batch Upload (Octokit.NET) selesai (${uploadedCount} file)!`,
+            'success'
+          );
+        } else {
+          showToast(
+            `Simulasi Dry Run (Octokit.NET) selesai (${uploadedCount} file valid).`,
+            'success'
+          );
+        }
+      },
+    }),
+    [addLog, nativeAndroid, playTone, showToast]
+  );
 
   const updateTaskRecord = useCallback((updated: BackgroundTask) => {
     setTasks((prev) => {
@@ -1488,6 +1859,47 @@ export default function App() {
     const targetRepo = repoInfo?.repo || repo.trim() || 'simulation';
     const targetBranch = repoInfo?.branch || branch.trim() || 'main';
 
+    if (uploadMethod === OCTOKIT_NET_UPLOAD_METHOD_ID) {
+      try {
+        let effectiveToken = pat.trim();
+        if (!dryRun && !effectiveToken) {
+          effectiveToken = await resolveActivePat();
+          if (!effectiveToken) {
+            showToast(
+              'Personal Access Token (PAT) dibutuhkan untuk GitHub Batch Upload (Octokit.NET).',
+              'warning'
+            );
+            return;
+          }
+        }
+        setIsUploading(true);
+        addLog(
+          `Memulai upload via metode terisolasi: ${octokitBatchUploadProvider.descriptor.displayName}...`,
+          'info'
+        );
+        await octokitBatchUploadProvider.startUpload(
+          {
+            token: effectiveToken,
+            owner: targetOwner,
+            repo: targetRepo,
+            branch: targetBranch,
+            commitMessage: finalCommitMsg,
+            forcePush,
+            isDryRun: dryRun,
+            policy: syncPolicy,
+            files: uploadableFiles,
+          },
+          buildOctokitCallbacks()
+        );
+      } catch (err) {
+        setIsUploading(false);
+        const msg = err instanceof Error ? err.message : String(err);
+        addLog(`[Octokit.NET Error] ${msg}`, 'error');
+        showToast(`Gagal memulai Octokit.NET upload: ${msg}`, 'error');
+      }
+      return;
+    }
+
     const newTask: BackgroundTask = {
       id: `task-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       owner: targetOwner,
@@ -1856,6 +2268,28 @@ export default function App() {
         ? `${repoInfo.owner}/${repoInfo.repo}`
         : 'Belum dipilih';
 
+  const isBiometricLocked = Boolean(
+    biometricState && biometricState.enabled && !biometricState.isUnlocked
+  );
+
+  const handleBiometricUnlocked = useCallback(
+    (nextState: BiometricSecurityState) => {
+      setBiometricState(nextState);
+      if (nativeAndroid && !hasHydratedNativePatRef.current) {
+        BatchUploaderNative.getPatSecure()
+          .then((res) => {
+            hasHydratedNativePatRef.current = true;
+            setHasNativeStoredPat(res.hasToken);
+            if (res.hasToken && res.token) {
+              setPat((prev) => (prev.trim() ? prev : res.token));
+            }
+          })
+          .catch(() => {});
+      }
+    },
+    [nativeAndroid]
+  );
+
   return (
     <>
       {showWebSplash && (
@@ -1864,17 +2298,35 @@ export default function App() {
           onDone={() => setShowWebSplash(false)}
         />
       )}
-      <TopNavbar
-        activeNav={activeNav}
-        onSelectNav={setActiveNav}
-        historyCount={commitHistory.length}
-        visibility={visibility}
-        rateLimit={rateLimit}
-        connState={connState}
-        connLabel={connLabel}
-        theme={theme}
-        onToggleTheme={toggleTheme}
-      />
+      {isBiometricLocked && biometricState ? (
+        <BiometricLockScreen
+          securityState={biometricState}
+          isNativeAndroid={nativeAndroid}
+          theme={effectiveTheme}
+          onUnlocked={handleBiometricUnlocked}
+          onStateUpdated={setBiometricState}
+          onLog={addLog}
+        />
+      ) : (
+        <>
+          <div className="ambient-canvas" aria-hidden="true">
+            <div className="glow-orb glow-orb-top" />
+            <div className="glow-orb glow-orb-bottom" />
+          </div>
+          <div className="bg-grid-ornament" aria-hidden="true" />
+
+          <TopNavbar
+            activeNav={activeNav}
+            onSelectNav={navigateToNav}
+            historyCount={commitHistory.length}
+            visibility={visibility}
+            rateLimit={rateLimit}
+            connState={connState}
+            connLabel={connLabel}
+            theme={effectiveTheme}
+            onToggleTheme={toggleTheme}
+            onOpenThemeSelector={() => setIsThemeSelectorOpen(true)}
+          />
 
       {activeNav === 'explorer' ? (
         <main id="main-content" className="ghx-host-main">
@@ -1901,7 +2353,7 @@ export default function App() {
               setRepo(targetRepo);
               setBranch(targetBranch);
               setVisibility(isPrivate ? 'private' : 'public');
-              setActiveNav('workspace');
+              navigateToNav('workspace');
               handleVerifyConnection({
                 owner: targetOwner,
                 repo: targetRepo,
@@ -1925,12 +2377,20 @@ export default function App() {
                   .getElementById('dropzone')
                   ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
               }}
-              onOpenExplorer={() => setActiveNav('explorer')}
+              onOpenExplorer={() => navigateToNav('explorer')}
             />
           )}
 
-          <main id="main-content" className="app-main">
-            <aside className="left-aside">
+          <main
+            id="main-content"
+            className={
+              activeNav === 'workspace'
+                ? 'app-main'
+                : 'app-main app-main--single'
+            }
+          >
+            {activeNav === 'workspace' && (
+              <aside className="left-aside">
           <RepoConnectionCard
             pat={pat}
             onPatChange={(v) => {
@@ -1990,6 +2450,7 @@ export default function App() {
             onVerifyConnection={() => handleVerifyConnection()}
             isCreatingRepo={isCreatingRepo}
             onCreateRepo={handleCreateRepo}
+            connState={connState}
           />
 
           <CommitSettingsCard
@@ -2014,8 +2475,17 @@ export default function App() {
             canUpload={canUpload}
             isUploading={isUploading}
             onStartUpload={handleStartUpload}
+            uploadMethodSelectorSlot={
+              <UploadMethodSelector
+                selectedMethod={uploadMethod}
+                onSelectMethod={handleSelectUploadMethod}
+                disabled={isUploading}
+                lfsReport={octokitLfsReport}
+              />
+            }
           />
-        </aside>
+            </aside>
+            )}
 
         <div className="right-column">
           {activeNav === 'workspace' && (
@@ -2141,6 +2611,49 @@ export default function App() {
                 onClearFinishedTasks={handleClearFinishedTasks}
               />
 
+              {(uploadMethod === OCTOKIT_NET_UPLOAD_METHOD_ID ||
+                octokitTasks.length > 0) && (
+                <OctokitBatchTasksCard
+                  tasks={octokitTasks}
+                  network={network}
+                  battery={battery}
+                  isNativeAndroid={nativeAndroid}
+                  onPauseTask={(taskId) => {
+                    void octokitBatchUploadProvider.pauseTask(taskId);
+                  }}
+                  onResumeTask={(taskId) => {
+                    setIsUploading(true);
+                    void octokitBatchUploadProvider.resumeTask(
+                      taskId,
+                      pat.trim(),
+                      syncPolicy,
+                      buildOctokitCallbacks(),
+                      filesRef.current
+                    );
+                  }}
+                  onRetryTask={(taskId) => {
+                    setIsUploading(true);
+                    void octokitBatchUploadProvider.retryTask(
+                      taskId,
+                      pat.trim(),
+                      syncPolicy,
+                      buildOctokitCallbacks(),
+                      filesRef.current
+                    );
+                  }}
+                  onCancelTask={(taskId) => {
+                    setIsUploading(false);
+                    void octokitBatchUploadProvider.cancelTask(taskId);
+                  }}
+                  onClearFinishedTasks={() => {
+                    void octokitBatchUploadProvider
+                      .clearFinishedTasks()
+                      .then(() => octokitBatchUploadProvider.loadTasks())
+                      .then(setOctokitTasks);
+                  }}
+                />
+              )}
+
               <ActivityLogCard
                 logs={logs}
                 onCopyLogs={handleCopyLogs}
@@ -2159,6 +2672,12 @@ export default function App() {
 
           {activeNav === 'settings' && (
             <AdvancedSettingsView
+              activeTheme={theme}
+              themeOptions={themeOptions}
+              onSelectTheme={(id) => handleSelectThemeCommitted(id)}
+              onUpdateThemeOptions={handleUpdateThemeOptions}
+              onResetThemeOptions={handleResetThemeOptions}
+              onOpenThemeSelector={() => setIsThemeSelectorOpen(true)}
               concurrency={syncPolicy.concurrency}
               onConcurrencyChange={(val) =>
                 setSyncPolicy((prev) => ({ ...prev, concurrency: val }))
@@ -2180,6 +2699,11 @@ export default function App() {
               isNativeAndroid={nativeAndroid}
               network={network}
               battery={battery}
+              biometricState={biometricState}
+              onBiometricStateChange={setBiometricState}
+              onBiometricLocked={setBiometricState}
+              onShowToast={showToast}
+              onLog={addLog}
             />
             )}
           </div>
@@ -2187,13 +2711,14 @@ export default function App() {
 
           <Ex8AboutAndFooter
             showAbout={activeNav === 'workspace'}
-            onSelectNav={setActiveNav}
+            onSelectNav={navigateToNav}
             onToggleTheme={toggleTheme}
+            onOpenThemeSelector={() => setIsThemeSelectorOpen(true)}
           />
         </>
       )}
 
-      <BottomNav activeNav={activeNav} onSelectNav={setActiveNav} />
+      <BottomNav activeNav={activeNav} onSelectNav={navigateToNav} />
 
       <FilePreviewModal
         preview={preview}
@@ -2205,6 +2730,24 @@ export default function App() {
           setPreview((p) => ({ ...p, open: false }));
         }}
       />
+
+      <ThemeSelectorModal
+        open={isThemeSelectorOpen}
+        committedTheme={theme}
+        committedOptions={themeOptions}
+        onLivePreviewTheme={(stagedTheme, stagedOpts) =>
+          setPreviewOverride({ theme: stagedTheme, options: stagedOpts })
+        }
+        onApplyTheme={(stagedTheme, stagedOpts) =>
+          handleSelectThemeCommitted(stagedTheme, stagedOpts)
+        }
+        onCancel={() => {
+          setPreviewOverride(null);
+          setIsThemeSelectorOpen(false);
+        }}
+      />
+        </>
+      )}
 
       <ToastList toasts={toasts} />
     </>
